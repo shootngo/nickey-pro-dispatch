@@ -392,24 +392,39 @@
     var list = customers || [];
     if (!list.length) return null;
     var folded = foldName(name);
+    if (folded) {
+      var exact = list.find(function (c) { return foldName(c && c.name) === folded; });
+      if (exact) return exact;
+    }
     if (folded.length >= 4) {
       var hit = list.find(function (c) {
         var n = foldName(c && c.name);
-        return n === folded || n.indexOf(folded) !== -1 || folded.indexOf(n) !== -1;
+        // Short list names (e.g. "WSC") only count on an exact fold, so they do not
+        // match inside unrelated words.
+        return n.indexOf(folded) !== -1 || (n.length >= 5 && folded.indexOf(n) !== -1);
       });
       if (hit) return hit;
     }
+    var COMMON = { incorporated: 1, farms: 1, produce: 1, foods: 1, plant: 1, facility: 1,
+      company: 1, products: 1, chemical: 1, chemicals: 1, industries: 1, services: 1,
+      water: 1, wastewater: 1 };
     var words = String(name || '').toLowerCase().split(/[^a-z0-9]+/).filter(function (w) {
-      return w.length > 3 && w !== 'incorporated';
+      return w.length > 3 && !COMMON[w];
     });
-    var wordHit = list.find(function (c) {
+    // One shared word only counts when it points at exactly one customer.
+    var wordHits = list.filter(function (c) {
       var n = String(c && c.name || '').toLowerCase();
       return words.some(function (w) { return n.indexOf(w) !== -1; });
     });
-    if (wordHit) return wordHit;
+    if (wordHits.length === 1) return wordHits[0];
     var city = foldName(String(destCity || '').split(',')[0]);
     if (city.length >= 5) {
-      return list.find(function (c) { return foldName(c && c.name).indexOf(city) !== -1; }) || null;
+      var cityHits = list.filter(function (c) { return foldName(c && c.name).indexOf(city) !== -1; });
+      if (cityHits.length === 1) return cityHits[0];
+      if (cityHits.length > 1 && wordHits.length > 1) {
+        var both = cityHits.filter(function (c) { return wordHits.indexOf(c) !== -1; });
+        if (both.length === 1) return both[0];
+      }
     }
     return null;
   }

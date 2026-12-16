@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no">
-<title>Nickey Professional Dispatch V 9.6</title>
+<title>Nickey Professional Dispatch V 9.7</title>
 <meta name="theme-color" content="#1e3a8a">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="favicon.ico" sizes="48x48">
@@ -164,7 +164,7 @@ body.nd-menu-open{overflow:hidden}
 </head>
 <body>
 <div class="splash-overlay" id="splashOverlay">
-  <div class="splash-title">NICKEY DISPATCH<div class="splash-version">V 9.6</div></div>
+  <div class="splash-title">NICKEY DISPATCH<div class="splash-version">V 9.7</div></div>
   <div class="splash-truck-wrap">
     <img class="splash-truck-img" id="splashTruckImg" alt="">
     <div class="splash-flames"></div>
@@ -173,7 +173,7 @@ body.nd-menu-open{overflow:hidden}
   <div class="splash-loading"><span></span><span></span><span></span></div>
 </div>
 <div class="hdr">
-  <div class="hdr-logo">NICKEY DISPATCH <span style="font-size:16px;color:#ffd700">V 9.6</span></div>
+  <div class="hdr-logo">NICKEY DISPATCH <span style="font-size:16px;color:#ffd700">V 9.7</span></div>
   <div style="display:flex;align-items:center;gap:12px;">
     <div class="driver-badge" id="driverBadge">👤 Loading...</div>
     <div class="hamburger" onclick="toggleMenu()">☰</div>
@@ -1234,6 +1234,28 @@ function renderCustomSDSCards(){
 }
 function changeDriverName(){const name=prompt("Enter driver name:",currentDriver);if(name&&name.trim()){currentDriver=name.trim();localStorage.setItem("currentDriver",currentDriver);document.getElementById("driverBadge").textContent="👤 "+currentDriver;toggleMenu()}}
 function addNewCustomer(){const name=prompt("Enter customer name:");if(name&&name.trim()){const pay=prompt("Enter base pay:","0.00");const limit=prompt("Enter high limit (gallons):","0");customers.push({name:name.trim(),limit:parseFloat(limit)||0,pay:parseFloat(pay)||0,address:""});populateCustomerDropdown();var ok=ndSaveCustomers(customers);renderCustomerList();if(ok===false){alert("Could not save customer. Storage may be full — free space and try again.");return}alert("Customer added!")}}
+/* V 9.7: a name read off paperwork that is not in the list yet gets saved as a new
+   customer (one tap to confirm or fix the spelling) so the drop-down can show it. */
+function ndAddScannedCustomer(rawName, destCity){
+  var name = String(rawName || '').replace(/\s+/g, ' ').trim();
+  if (!name) return '';
+  var city = String(destCity || '').replace(/\s+/g, ' ').trim();
+  if (city && name.toLowerCase().indexOf(city.split(',')[0].trim().toLowerCase()) === -1) name = name + ' ' + city;
+  customers = ndLoadCustomers();
+  var same = customers.find(function (c) { return c && String(c.name).toLowerCase() === name.toLowerCase(); });
+  if (same) { populateCustomerDropdown(); return same.name; }
+  var typed = prompt('This customer is not in your list yet. Save it as:', name);
+  if (typed == null) return '';
+  typed = String(typed).replace(/\s+/g, ' ').trim();
+  if (!typed) return '';
+  var dup = customers.find(function (c) { return c && String(c.name).toLowerCase() === typed.toLowerCase(); });
+  if (!dup) {
+    customers.push({ name: typed, limit: 0, pay: 0, address: '' });
+    if (ndSaveCustomers(customers) === false) alert('Could not save the new customer. Storage may be full.');
+  }
+  populateCustomerDropdown();
+  return dup ? dup.name : typed;
+}
 function addNewTrailer(){const name=prompt("Enter trailer number:");if(name&&name.trim()){allTrailers.push(name.trim());populateTrailerDropdown();var ok=ndSaveTrailers(allTrailers);renderTrailerList();if(ok===false){alert("Could not save trailer. Storage may be full — free space and try again.");return}alert("Trailer added!")}}
 function deleteTrailer(index){if(!confirm('Remove this trailer from the list?'))return;allTrailers.splice(index,1);var ok=ndSaveTrailers(allTrailers);populateTrailerDropdown();renderTrailerList();if(ok===false)alert('Could not save trailer list. Storage may be full.')}
 function exitEditMode(){if(confirm("Exit edit mode and return to new record?")){editingRecordIdx=-1;document.getElementById("editBanner").classList.remove("active");clearAllFormFields();setTdy()}}
@@ -1301,12 +1323,9 @@ function applyParsedDispatch(){
   const f = lastParsedDispatch; if (!f) return;
   if (f.pickupDate) document.getElementById('td').value = f.pickupDate;
   if (f.pickupNumber){ document.getElementById('pki').value = f.pickupNumber; upPk(); }
-  const matchCustomer = customers.find(c => {
-    const cn = (f.customer||'').toLowerCase();
-    const words = cn.split(/\s+/).filter(w => w.length > 3);
-    return words.some(w => c.name.toLowerCase().includes(w));
-  });
-  if (matchCustomer){ document.getElementById('customerSelect').value = matchCustomer.name; loadCustomerData(); }
+  const matchCustomer = window.NickeyBolScan ? NickeyBolScan.matchCustomer(f.customer, customers, '') : null;
+  const pickedCustomer = matchCustomer ? matchCustomer.name : ndAddScannedCustomer(f.customer, '');
+  if (pickedCustomer){ document.getElementById('customerSelect').value = pickedCustomer; loadCustomerData(); }
   if (f.basePay && parseFloat(f.basePay) > 0) document.getElementById('bpay').value = parseFloat(f.basePay).toFixed(2);
   if (f.highLimit && parseFloat(f.highLimit) > 0){ document.getElementById('thl').value = f.highLimit; updateWarning(); }
   if (f.trailerNumber){
@@ -1606,8 +1625,9 @@ function applyBolToForm() {
     document.getElementById('pki').value = patch.pickupNumber;
     upPk();
   }
-  if (patch.customer) {
-    document.getElementById('customerSelect').value = patch.customer;
+  var bolCust = patch.customer || ndAddScannedCustomer(f.consignee, f.destCity);
+  if (bolCust) {
+    document.getElementById('customerSelect').value = bolCust;
     loadCustomerData();
   }
   if (patch.tankerWeight) {
@@ -2155,7 +2175,7 @@ function sendEmail() {
     if (insp.remarks) body += `\n  REMARKS:\n  ${insp.remarks}\n`;
   });
 
-  body += `\n\nSent from Nickey Dispatch V 9.6`;
+  body += `\n\nSent from Nickey Dispatch V 9.7`;
 
   const subject = `Dispatch Report - ${state.tki || 'Trailer'} - ${date}`;
 
@@ -2210,6 +2230,7 @@ function ndShowInstallBtn() {
 setupDriverName();
 populateCustomerDropdown();
 populateTrailerDropdown();
+try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
 loadSavedRecords();
 if (window.NickeyPersist) {
   NickeyPersist.hydrateFromIndexedDB(function (result) {
