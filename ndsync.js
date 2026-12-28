@@ -990,6 +990,7 @@
       // union so a smaller remote file cannot stay canonical on Drive.
       // Also push when this phone holds a baseline the Drive bag does not.
       if (initialPullDone && (changed > 0 || uploadBaseline)) debouncedPush();
+      if (initialPullDone) document.dispatchEvent(new Event('ndsync:fresh'));
       return firstSnap.then(() => ({ changed: changed, uploadBaseline: uploadBaseline }));
     });
   }
@@ -1113,6 +1114,7 @@
         if (changed > 0) notifyPageOfPull();
         if (result && result.uploadBaseline) debouncedPush();
         document.dispatchEvent(new Event('ndsync:ready'));
+        document.dispatchEvent(new Event('ndsync:fresh'));
         showPill('signed-in', '✓ Synced', 3000);
         log('Initial sync complete, changed keys:', changed);
       });

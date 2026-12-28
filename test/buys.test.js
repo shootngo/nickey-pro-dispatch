@@ -23,3 +23,25 @@ test('rates update by name and add new customers', () => {
   assert.strictEqual(out.customers[0].limit, 9);
   assert.strictEqual(out.changes.length, 2);
 });
+
+test('a typed pay stays until the pay sheets show a new number, and the old one is kept', () => {
+  const first = buys.applyRates([{ name: 'Acme', pay: 500 }], [{ name: 'Acme', pay: 200 }], '2');
+  assert.strictEqual(first.customers[0].pay, 200);
+  assert.strictEqual(first.customers[0].wasPay, 500);
+  const typed = [Object.assign({}, first.customers[0], { pay: 300 })];
+  const same = buys.applyRates(typed, [{ name: 'Acme', pay: 200 }], '3');
+  assert.strictEqual(same.customers[0].pay, 300);
+  assert.strictEqual(same.touched, false);
+  const newer = buys.applyRates(typed, [{ name: 'Acme', pay: 250 }], '4');
+  assert.strictEqual(newer.customers[0].pay, 250);
+  assert.strictEqual(newer.customers[0].wasPay, 300);
+});
+
+test('a newer pay on the phone is not undone by an older Drive copy', () => {
+  const phone = JSON.stringify([{ name: 'Acme', pay: 2, updatedAt: '2026-12-28' }]);
+  const drive = JSON.stringify([{ name: 'Acme', pay: 1 }]);
+  const m = persist.mergeSyncKey('nickeyCustomers', phone, '2', drive, '1');
+  assert.strictEqual(JSON.parse(m.value)[0].pay, 2);
+  const other = persist.mergeSyncKey('nickeyCustomers', drive, '1', phone, '2');
+  assert.strictEqual(JSON.parse(other.value)[0].pay, 2);
+});

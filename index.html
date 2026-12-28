@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no">
-<title>Nickey Professional Dispatch V 9.8</title>
+<title>Nickey Professional Dispatch V 9.9</title>
 <meta name="theme-color" content="#1e3a8a">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="favicon.ico" sizes="48x48">
@@ -164,7 +164,7 @@ body.nd-menu-open{overflow:hidden}
 </head>
 <body>
 <div class="splash-overlay" id="splashOverlay">
-  <div class="splash-title">NICKEY DISPATCH<div class="splash-version">V 9.8</div></div>
+  <div class="splash-title">NICKEY DISPATCH<div class="splash-version">V 9.9</div></div>
   <div class="splash-truck-wrap">
     <img class="splash-truck-img" id="splashTruckImg" alt="">
     <div class="splash-flames"></div>
@@ -173,7 +173,7 @@ body.nd-menu-open{overflow:hidden}
   <div class="splash-loading"><span></span><span></span><span></span></div>
 </div>
 <div class="hdr">
-  <div class="hdr-logo">NICKEY DISPATCH <span style="font-size:16px;color:#ffd700">V 9.8</span></div>
+  <div class="hdr-logo">NICKEY DISPATCH <span style="font-size:16px;color:#ffd700">V 9.9</span></div>
   <div style="display:flex;align-items:center;gap:12px;">
     <div class="driver-badge" id="driverBadge">👤 Loading...</div>
     <div class="hamburger" onclick="toggleMenu()">☰</div>
@@ -215,7 +215,7 @@ body.nd-menu-open{overflow:hidden}
       <div class="fld"><label>Base Pay</label><input type="number" id="bpay" step="0.01" placeholder="0.00" style="font-size:18px">
       </div>
       <div class="fld"><label>Customer High Limit (gallons)</label><input type="number" id="thl" placeholder="5400" style="font-size:18px" oninput="updateWarning()"></div>
-      <div class="fld"><label>Tanker / Trailer Number</label><select id="tki" class="trailer-select" onchange="calcAndUpdate()"><option value="">— Select Trailer —</option></select></div>
+      <div class="fld"><label>Tanker / Trailer Number</label><select id="tki" class="trailer-select" onfocus="this.dataset.prev=this.value" onchange="ndTrailerChosen(this)"><option value="">— Select Trailer —</option></select></div>
       <div class="fld" style="margin-top:10px;">
         <label>Odometer</label>
         <div class="datetime-row" style="grid-template-columns:1fr 1fr;">
@@ -621,10 +621,10 @@ function restoreFormState() {
   const setVal = (id, val) => { const el = document.getElementById(id); if (el) el.value = val || ""; };
   setVal("td", state.td);
   setVal("pki", state.pki);
-  setVal("customerSelect", state.customerSelect);
+  ndSelectValue("customerSelect", state.customerSelect);
   setVal("bpay", state.bpay);
   setVal("thl", state.thl);
-  setVal("tki", state.tki);
+  ndSelectValue("tki", state.tki);
   setVal("arrivalDate", state.arrivalDate);
   setVal("arrivalTime", state.arrivalTime);
   setVal("departureDate", state.departureDate);
@@ -703,8 +703,62 @@ function setupFormPersistence() {
 
 function setupDriverName(){let s=localStorage.getItem("currentDriver");if(!s){s=prompt("Enter your full name:","Frank Mulkey");if(!s||!s.trim())s="Unknown Driver";s=s.trim();localStorage.setItem("currentDriver",s)}currentDriver=s;document.getElementById("driverBadge").textContent="👤 "+currentDriver}
 function trailerLabel(t){if(t==null)return '';if(typeof t==='string')return t;if(t&&typeof t==='object'&&t.name)return String(t.name);return String(t)}
-function populateCustomerDropdown(){const s=document.getElementById("customerSelect");if(!s)return;const prev=s.value;s.innerHTML='<option value="">— Select Customer —</option>';customers.forEach(c=>{const o=document.createElement("option");o.value=c.name;o.textContent=c.name;s.appendChild(o)});if(prev)s.value=prev}
-function populateTrailerDropdown(){const s=document.getElementById("tki");if(!s)return;const prev=s.value;s.innerHTML='<option value="">— Select Trailer —</option>';allTrailers.forEach(t=>{const name=trailerLabel(t);const o=document.createElement("option");o.value=name;o.textContent=name;s.appendChild(o)});if(prev)s.value=prev}
+/* Shows a value even when it is not in the list, so an older trip never loses its
+   customer or trailer just because the list spells it differently. */
+function ndSelectValue(id, value){
+  const s = document.getElementById(id);
+  if (!s) return;
+  let v = value == null ? '' : String(value);
+  if (id === 'tki' && v) v = ndMatchTrailer(v, allTrailers) || v;
+  if (v && !Array.from(s.options).some(o => o.value === v)) {
+    const o = document.createElement('option');
+    o.value = v; o.textContent = v;
+    s.appendChild(o);
+  }
+  s.value = v;
+}
+function populateCustomerDropdown(){const s=document.getElementById("customerSelect");if(!s)return;const prev=s.value;customers.sort((a,b)=>String(a.name).localeCompare(String(b.name),'en',{sensitivity:'base'}));s.innerHTML='<option value="">— Select Customer —</option>';customers.forEach(c=>{const o=document.createElement("option");o.value=c.name;o.textContent=c.name;s.appendChild(o)});if(prev)ndSelectValue('customerSelect',prev)}
+function populateTrailerDropdown(){
+  const s=document.getElementById("tki");if(!s)return;
+  const prev=s.value==='__add__'?'':s.value;
+  allTrailers=ndTidyTrailers(allTrailers);
+  s.innerHTML='<option value="">— Select Trailer —</option>';
+  let group=null,box=null;
+  allTrailers.forEach(name=>{
+    const g=ndTrailerGroup(name);
+    if(g!==group){group=g;box=document.createElement("optgroup");box.label=g==='ISO'?'ISO tanks':g;s.appendChild(box)}
+    const o=document.createElement("option");o.value=name;o.textContent=name;box.appendChild(o);
+  });
+  const add=document.createElement("option");add.value='__add__';add.textContent='+ Add a trailer number';s.appendChild(add);
+  if(prev)ndSelectValue('tki',prev);
+}
+/* Saves a trailer if it is new, then picks it. */
+function ndKeepTrailer(name){
+  if(!ndMatchTrailer(name,allTrailers)){
+    allTrailers.push(name);
+    if(ndSaveTrailers(allTrailers)===false)alert('Could not save trailer. Storage may be full.');
+    populateTrailerDropdown();
+  }
+  ndSelectValue('tki',name);
+}
+function ndTrailerChosen(s){
+  if(s.value==='__add__'){
+    const name=ndTrailerName(prompt("Enter trailer number:")||'');
+    if(name)ndKeepTrailer(name);else ndSelectValue('tki',s.dataset.prev||'');
+  }
+  s.dataset.prev=s.value;
+  calcAndUpdate();
+}
+/* A trailer read off a text or bill of lading: pick it, or offer to save it. */
+function ndTrailerFromPaper(raw){
+  let name=ndMatchTrailer(raw,allTrailers);
+  if(!name){
+    const typed=prompt('This trailer is not in your list yet. Save it as:',ndTrailerName(raw));
+    name=ndTrailerName(typed||'');
+    if(!name)return;
+  }
+  ndKeepTrailer(name);
+}
 function reloadHamburgerLists(){
   customers = ndLoadCustomers();
   allTrailers = ndLoadTrailers();
@@ -1066,7 +1120,7 @@ function pushSelectedToRosa() {
   next();
 }
 function closeSavedRecords(){document.getElementById("savedRecordsOverlay").style.display="none"}
-function loadRecordIntoForm(idx){if(idx<0||idx>=savedRecords.length)return;const r=savedRecords[idx];editingRecordIdx=idx;document.getElementById("editBanner").classList.add("active");document.getElementById("editPickupLabel").textContent="Pickup #"+r.pickup;document.getElementById("td").value=r.date;document.getElementById("pki").value=r.pickup;upPk();document.getElementById("customerSelect").value=r.customer;document.getElementById("bpay").value=r.basePay;document.getElementById("thl").value=r.highLimit;document.getElementById("tki").value=r.trailer;document.getElementById("arrivalDate").value=r.arrivalDate;document.getElementById("arrivalTime").value=r.arrivalTime;document.getElementById("departureDate").value=r.departureDate;document.getElementById("departureTime").value=r.departureTime;document.getElementById("tw").value=r.tankerWeight;document.getElementById("atl").value=r.arrivalGallons;document.getElementById("departureLoad").value=r.departureLoad;document.getElementById("nts").value=r.notes||"";if(document.getElementById("odoIn"))document.getElementById("odoIn").value=r.odometerIn||"";if(document.getElementById("odoOut"))document.getElementById("odoOut").value=r.odometerOut||"";document.getElementById("reimbContainer").innerHTML="";(r.reimbursements||[]).forEach(rei=>addReimbRow());document.querySelectorAll('#reimbContainer input[type="text"]').forEach((inp,i)=>{if(r.reimbursements[i])inp.value=r.reimbursements[i].desc});document.querySelectorAll('#reimbContainer input[type="number"]').forEach((inp,i)=>{if(r.reimbursements[i])inp.value=r.reimbursements[i].amount});document.getElementById("fuelContainer").innerHTML="";(r.fuelEntries||[]).forEach(f=>addFuelEntry(f));updateWarning();updateRemaining();updateReimbTotal();updateFuelGrandTotal();calculateDetention();updateOdometerMiles();saveFormState();window.scrollTo(0,0)}
+function loadRecordIntoForm(idx){if(idx<0||idx>=savedRecords.length)return;const r=savedRecords[idx];editingRecordIdx=idx;document.getElementById("editBanner").classList.add("active");document.getElementById("editPickupLabel").textContent="Pickup #"+r.pickup;document.getElementById("td").value=r.date;document.getElementById("pki").value=r.pickup;upPk();ndSelectValue('customerSelect',r.customer);document.getElementById("bpay").value=r.basePay;document.getElementById("thl").value=r.highLimit;ndSelectValue('tki',r.trailer);document.getElementById("arrivalDate").value=r.arrivalDate;document.getElementById("arrivalTime").value=r.arrivalTime;document.getElementById("departureDate").value=r.departureDate;document.getElementById("departureTime").value=r.departureTime;document.getElementById("tw").value=r.tankerWeight;document.getElementById("atl").value=r.arrivalGallons;document.getElementById("departureLoad").value=r.departureLoad;document.getElementById("nts").value=r.notes||"";if(document.getElementById("odoIn"))document.getElementById("odoIn").value=r.odometerIn||"";if(document.getElementById("odoOut"))document.getElementById("odoOut").value=r.odometerOut||"";document.getElementById("reimbContainer").innerHTML="";(r.reimbursements||[]).forEach(rei=>addReimbRow());document.querySelectorAll('#reimbContainer input[type="text"]').forEach((inp,i)=>{if(r.reimbursements[i])inp.value=r.reimbursements[i].desc});document.querySelectorAll('#reimbContainer input[type="number"]').forEach((inp,i)=>{if(r.reimbursements[i])inp.value=r.reimbursements[i].amount});document.getElementById("fuelContainer").innerHTML="";(r.fuelEntries||[]).forEach(f=>addFuelEntry(f));updateWarning();updateRemaining();updateReimbTotal();updateFuelGrandTotal();calculateDetention();updateOdometerMiles();saveFormState();window.scrollTo(0,0)}
 function deleteSavedRecord(idx){
   if (!confirm("Delete this record?")) return;
   loadSavedRecords();
@@ -1279,7 +1333,7 @@ function ndAddScannedCustomer(rawName, destCity){
   populateCustomerDropdown();
   return dup ? dup.name : typed;
 }
-function addNewTrailer(){const name=prompt("Enter trailer number:");if(name&&name.trim()){allTrailers.push(name.trim());populateTrailerDropdown();var ok=ndSaveTrailers(allTrailers);renderTrailerList();if(ok===false){alert("Could not save trailer. Storage may be full — free space and try again.");return}alert("Trailer added!")}}
+function addNewTrailer(){const name=ndTrailerName(prompt("Enter trailer number:")||'');if(!name)return;if(ndMatchTrailer(name,allTrailers)){alert(ndMatchTrailer(name,allTrailers)+" is already in your list.");return}allTrailers.push(name);populateTrailerDropdown();var ok=ndSaveTrailers(allTrailers);renderTrailerList();if(ok===false){alert("Could not save trailer. Storage may be full — free space and try again.");return}alert("Trailer added!")}
 function deleteTrailer(index){if(!confirm('Remove this trailer from the list?'))return;allTrailers.splice(index,1);var ok=ndSaveTrailers(allTrailers);populateTrailerDropdown();renderTrailerList();if(ok===false)alert('Could not save trailer list. Storage may be full.')}
 function exitEditMode(){if(confirm("Exit edit mode and return to new record?")){editingRecordIdx=-1;document.getElementById("editBanner").classList.remove("active");clearAllFormFields();setTdy()}}
 function pasteDispatchText(){
@@ -1351,12 +1405,7 @@ function applyParsedDispatch(){
   if (pickedCustomer){ document.getElementById('customerSelect').value = pickedCustomer; loadCustomerData(); }
   if (f.basePay && parseFloat(f.basePay) > 0) document.getElementById('bpay').value = parseFloat(f.basePay).toFixed(2);
   if (f.highLimit && parseFloat(f.highLimit) > 0){ document.getElementById('thl').value = f.highLimit; updateWarning(); }
-  if (f.trailerNumber){
-    const sel = document.getElementById('tki');
-    for (let i = 0; i < sel.options.length; i++){
-      if (sel.options[i].value && (sel.options[i].value.includes(f.trailerNumber) || f.trailerNumber.includes(sel.options[i].value))){ sel.selectedIndex = i; break; }
-    }
-  }
+  if (f.trailerNumber) ndTrailerFromPaper(f.trailerNumber);
   if (f.notes){ const n = document.getElementById('nts'); if (n) n.value = f.notes; }
   closePasteDispatch();
   if (typeof saveFormState === 'function') saveFormState();
@@ -1657,13 +1706,7 @@ function applyBolToForm() {
     document.getElementById('tw').value = patch.tankerWeight;
     if (typeof calcAndUpdate === 'function') calcAndUpdate();
   }
-  if (f.trailerNumber) {
-    var sel = document.getElementById('tki');
-    var opts = [];
-    for (var i = 0; i < sel.options.length; i++) opts.push(sel.options[i].value);
-    var trailer = NickeyBolScan.matchTrailer(f.trailerNumber, opts);
-    if (trailer) sel.value = trailer;
-  }
+  if (f.trailerNumber) ndTrailerFromPaper(f.trailerNumber);
   if (nts) nts.value = patch.notes;
   closeBolReview();
   closeBolScanner();
@@ -1831,6 +1874,7 @@ function updatePayAnalyzer() {
 function renderCustomerList() {
   const container = document.getElementById("customerList");
   container.innerHTML = "";
+  customers.sort((a, b) => String(a.name).localeCompare(String(b.name), 'en', { sensitivity: 'base' }));
   customers.forEach((c, index) => {
     const div = document.createElement("div");
     div.style.cssText = "background:#252525;border:1px solid #444;border-radius:8px;padding:12px;margin-bottom:10px;";
@@ -1840,6 +1884,7 @@ function renderCustomerList() {
         <label style="font-size:12px;color:#aaa;">Base Pay</label>
         <input type="number" step="0.01" value="${c.pay}" style="width:100%;padding:8px;border-radius:6px;border:1px solid #555;background:#2a2a2a;color:#eee;" onchange="updateCustomerField(${index}, 'pay', this.value)">
       </div>
+      ${ndPayNote(c, index)}
       <div style="margin:8px 0;">
         <label style="font-size:12px;color:#aaa;">High Limit (gallons)</label>
         <input type="number" value="${c.limit}" style="width:100%;padding:8px;border-radius:6px;border:1px solid #555;background:#2a2a2a;color:#eee;" onchange="updateCustomerField(${index}, 'limit', this.value)">
@@ -1853,12 +1898,34 @@ function renderCustomerList() {
   });
 }
 
+/* The pay-sheet number, or the number it replaced, whenever it differs from the box. */
+function ndPayNote(c, index) {
+  const money = v => '$' + Number(v).toFixed(2);
+  const pay = Number(c.pay) || 0;
+  let field = '', text = '';
+  if (Number(c.sheetPay) > 0 && Number(c.sheetPay) !== pay) { field = 'sheetPay'; text = 'Pay sheets: ' + money(c.sheetPay); }
+  else if (Number(c.wasPay) > 0 && Number(c.wasPay) !== pay) { field = 'wasPay'; text = 'Before the pay sheet update: ' + money(c.wasPay); }
+  if (!field) return '';
+  return '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:13px;color:#a5c8f0;">' +
+    '<span>' + text + '</span><button type="button" onclick="ndUsePay(' + index + ',\'' + field + '\')" style="background:#1e3a8a;color:#ffd700;border:none;border-radius:6px;padding:8px 12px;">Use this</button></div>';
+}
+function ndUsePay(index, field) {
+  const c = customers[index];
+  c.pay = Number(c[field]) || 0;
+  c.wasPay = 0;
+  c.updatedAt = new Date().toISOString();
+  ndSaveCustomers(customers);
+  populateCustomerDropdown();
+  renderCustomerList();
+}
+
 function updateCustomerField(index, field, value) {
   if (field === "pay" || field === "limit") {
     customers[index][field] = parseFloat(value) || 0;
   } else {
     customers[index][field] = value;
   }
+  customers[index].updatedAt = new Date().toISOString();
   ndSaveCustomers(customers);
   populateCustomerDropdown();
 }
@@ -1871,14 +1938,26 @@ function renderTrailerList() {
     container.innerHTML = '<div style="color:#666;text-align:center;padding:20px;font-size:14px;">No trailers saved yet.</div>';
     return;
   }
-  allTrailers.forEach((t, index) => {
-    const name = trailerLabel(t);
+  allTrailers = ndTidyTrailers(allTrailers);
+  let group = null, grid = null;
+  allTrailers.forEach((name, index) => {
+    const g = ndTrailerGroup(name);
+    if (g !== group) {
+      group = g;
+      const head = document.createElement("div");
+      head.style.cssText = "font-family:Rajdhani,sans-serif;font-weight:700;font-size:18px;letter-spacing:2px;color:#a5c8f0;border-bottom:1px solid #444;padding:6px 0 4px;margin-bottom:8px;";
+      head.textContent = (g === 'ISO' ? 'ISO TANKS' : g.toUpperCase()) + ' (' + allTrailers.filter(n => ndTrailerGroup(n) === g).length + ')';
+      grid = document.createElement("div");
+      grid.style.cssText = "display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px;";
+      container.appendChild(head);
+      container.appendChild(grid);
+    }
     const div = document.createElement("div");
-    div.style.cssText = "background:#252525;border:1px solid #444;border-radius:8px;padding:12px;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;gap:10px;";
+    div.style.cssText = "background:#252525;border:1px solid #444;border-radius:8px;padding:6px 6px 6px 12px;display:flex;justify-content:space-between;align-items:center;gap:6px;";
     div.innerHTML =
       '<div style="font-weight:700;color:#ffd700;font-size:16px;">'+escHtml(name)+'</div>'+
-      '<button type="button" onclick="deleteTrailer('+index+')" style="background:#8a0000;color:#fff;border:none;border-radius:6px;padding:8px 10px;cursor:pointer;font-size:16px;flex-shrink:0;">🗑</button>';
-    container.appendChild(div);
+      '<button type="button" aria-label="Remove '+escHtml(name)+'" onclick="deleteTrailer('+index+')" style="background:none;color:#ff8888;border:1px solid #633;border-radius:6px;padding:6px 10px;cursor:pointer;font-size:14px;">✕</button>';
+    grid.appendChild(div);
   });
 }
 
@@ -2198,7 +2277,7 @@ function sendEmail() {
     if (insp.remarks) body += `\n  REMARKS:\n  ${insp.remarks}\n`;
   });
 
-  body += `\n\nSent from Nickey Dispatch V 9.8`;
+  body += `\n\nSent from Nickey Dispatch V 9.9`;
 
   const subject = `Dispatch Report - ${state.tki || 'Trailer'} - ${date}`;
 

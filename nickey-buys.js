@@ -26,10 +26,15 @@
     });
   }
 
-  /* Set pay by customer name (any case); unknown names are added. */
-  function applyRates(customers, rates) {
+  /* Set pay by customer name (any case); unknown names are added. A rate is applied
+     only when the pay-sheet number for that place differs from the last one applied,
+     so a number the driver typed stays until a newer sheet number arrives. The
+     replaced number is kept in wasPay. */
+  function applyRates(customers, rates, now) {
     var list = (customers || []).map(function (c) { return Object.assign({}, c); });
     var changes = [];
+    var touched = false;
+    var stamp = now || new Date().toISOString();
     (rates || []).forEach(function (r) {
       var pay = Number(r && r.pay);
       if (!r || !r.name || !(pay > 0)) return;
@@ -37,14 +42,23 @@
         return String(c.name).trim().toLowerCase() === String(r.name).trim().toLowerCase();
       })[0];
       if (!hit) {
-        list.push({ name: r.name, limit: 0, pay: pay, address: '' });
+        list.push({ name: r.name, limit: 0, pay: pay, address: '', sheetPay: pay, updatedAt: stamp });
         changes.push(r.name + ': new, $' + pay.toFixed(2));
-      } else if (Number(hit.pay) !== pay) {
-        changes.push(hit.name + ': $' + (Number(hit.pay) || 0).toFixed(2) + ' to $' + pay.toFixed(2));
+        touched = true;
+        return;
+      }
+      if (Number(hit.sheetPay) === pay) return;
+      var old = Number(hit.pay) || 0;
+      if (old !== pay) {
+        changes.push(hit.name + ': ' + (old ? '$' + old.toFixed(2) + ' to ' : '') + '$' + pay.toFixed(2));
+        hit.wasPay = old;
         hit.pay = pay;
       }
+      hit.sheetPay = pay;
+      hit.updatedAt = stamp;
+      touched = true;
     });
-    return { customers: list, changes: changes };
+    return { customers: list, changes: changes, touched: touched };
   }
 
   if (typeof module !== 'undefined' && module.exports) {
@@ -110,9 +124,19 @@
     render();
   };
 
-  root.ndUpdateRates = function () {
+  var SEEN = 'nickeyRatesSeen';
+  var busy = false;
+
+  /* Reads the newest rates file in the driver's Drive and applies what changed.
+     force: the button was tapped, so read it again and say what happened. */
+  root.ndAutoRates = function (force) {
     var sync = root.NDSync;
-    if (!sync || !sync.isSignedIn()) { root.alert('Sign in to Cloud Sync first, then try again.'); return; }
+    if (!sync || !sync.isSignedIn()) {
+      if (force) root.alert('Sign in to Cloud Sync first, then try again.');
+      return Promise.resolve();
+    }
+    if (busy) return Promise.resolve();
+    busy = true;
     var auth = { headers: { Authorization: 'Bearer ' + sync.getAccessToken() } };
     var q = encodeURIComponent("name='" + RATES_FILE + "' and trashed=false and 'me' in owners");
     function get(url) {
@@ -121,18 +145,35 @@
         return r.json();
       });
     }
-    get('https://www.googleapis.com/drive/v3/files?orderBy=modifiedTime%20desc&fields=files(id)&q=' + q)
+    return get('https://www.googleapis.com/drive/v3/files?orderBy=modifiedTime%20desc&fields=files(id,modifiedTime)&q=' + q)
       .then(function (found) {
-        if (!found.files || !found.files.length) throw new Error('No ' + RATES_FILE + ' in your Drive yet');
-        return get('https://www.googleapis.com/drive/v3/files/' + found.files[0].id + '?alt=media');
+        var file = found.files && found.files[0];
+        if (!file) throw new Error('No ' + RATES_FILE + ' in your Drive yet');
+        var mark = file.id + ' ' + file.modifiedTime;
+        if (!force && root.localStorage.getItem(SEEN) === mark) return null;
+        return get('https://www.googleapis.com/drive/v3/files/' + file.id + '?alt=media').then(function (data) {
+          var out = applyRates(root.ndLoadCustomers(), data && data.rates);
+          if (out.touched) {
+            if (root.ndSaveCustomers(out.customers) === false) throw new Error('Could not save the rates on this phone');
+            if (root.reloadHamburgerLists) root.reloadHamburgerLists();
+          }
+          root.localStorage.setItem(SEEN, mark);
+          if (out.changes.length) {
+            root.alert('Pay rates updated from your pay sheets:\n\n' + out.changes.join('\n') +
+              '\n\nAn earlier number can be put back in Settings, Customers.');
+          } else if (force) {
+            root.alert('Your rates already match.');
+          }
+          return out;
+        });
       })
-      .then(function (data) {
-        var out = applyRates(parse(root.localStorage.getItem('nickeyCustomers')), data && data.rates);
-        if (!out.changes.length) { root.alert('Your rates already match.'); return; }
-        if (!root.confirm('Change these rates?\n\n' + out.changes.join('\n'))) return;
-        root.localStorage.setItem('nickeyCustomers', JSON.stringify(out.customers));
-        root.location.reload();
+      .catch(function (e) {
+        if (force) root.alert('Could not load rates: ' + e.message);
+        else if (root.console) root.console.log('Rates not loaded', e.message);
       })
-      .catch(function (e) { root.alert('Could not load rates: ' + e.message); });
+      .then(function (out) { busy = false; return out; });
   };
+  root.ndUpdateRates = function () { return root.ndAutoRates(true); };
+  // ndsync says this after it has pulled from Drive with a good sign-in.
+  if (root.document) root.document.addEventListener('ndsync:fresh', function () { root.ndAutoRates(false); });
 })(typeof window !== 'undefined' ? window : this);

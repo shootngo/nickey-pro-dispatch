@@ -75,13 +75,40 @@
     {name:"V.I.J.O.N. Smyrna Tennessee",         limit:5000, pay:948,     address:""},
     {name:"Washburn Tunnel Wastewater Facility Pasadena Texas", limit:5500, pay:2403.20, address:""},
     {name:"Wolf River",                          limit:0,    pay:352,     address:""},
-    {name:"WSC",                                 limit:0,    pay:200,     address:""}
+    {name:"WSC",                                 limit:0,    pay:200,     address:""},
+    // V 9.9: every other place run so far. No pay here; rates come from the driver's own Drive.
+    {name:"Clarksville Tennessee Wastewater",    limit:0,    pay:0,       address:""},
+    {name:"House of Raeford Arcadia Louisiana",  limit:0,    pay:0,       address:""},
+    {name:"Mitsubishi Chemical Memphis Tennessee", limit:0,  pay:0,       address:""},
+    {name:"Mount Holly New Jersey Wastewater",   limit:0,    pay:0,       address:""},
+    {name:"Peco Bay Springs Mississippi",        limit:0,    pay:0,       address:""},
+    {name:"Peco Food's Pocahontas AR",           limit:0,    pay:0,       address:""},
+    {name:"Perdue Dillon SC",                    limit:0,    pay:0,       address:""},
+    {name:"Perdue Food's Lewiston North Carolina", limit:0,  pay:0,       address:""},
+    {name:"Perdue Perry Georgia",                limit:0,    pay:0,       address:""},
+    {name:"Pilgrim's Pride Nacogdoches Texas",   limit:0,    pay:0,       address:""},
+    {name:"pilgrims Lufkin Texas",               limit:0,    pay:0,       address:""},
+    {name:"polychemie",                          limit:0,    pay:0,       address:""},
+    {name:"Purdue Cromwell Ky",                  limit:0,    pay:0,       address:""},
+    {name:"Tyson Dardanelle Arkansas",           limit:0,    pay:0,       address:""}
   ];
 
+  /* Adds any built-in place the saved list is missing (matched by name, any case),
+     then A to Z. Saved entries are never renamed or removed. */
+  w.ndTidyCustomers = function(list) {
+    var out = (list || []).filter(function(c) { return c && c.name; });
+    var have = {};
+    out.forEach(function(c) { have[String(c.name).trim().toLowerCase()] = true; });
+    ND_DEFAULT_CUSTOMERS.forEach(function(c) {
+      if (!have[c.name.toLowerCase()]) out.push(Object.assign({}, c));
+    });
+    return out.sort(function(a, b) {
+      return String(a.name).localeCompare(String(b.name), 'en', { sensitivity: 'base' });
+    });
+  };
+
   w.ndLoadCustomers = function() {
-    var saved = persistMasterLoad('nickeyCustomers');
-    if (saved) return saved;
-    return ND_DEFAULT_CUSTOMERS.map(function(c) { return Object.assign({}, c); });
+    return w.ndTidyCustomers(persistMasterLoad('nickeyCustomers') || []);
   };
 
   w.ndSaveCustomers = function(arr) {
@@ -93,13 +120,54 @@
     "SD 94","SD 55-20","SD 45","SD 37",
     "ISO 144930","ISO 144926","ISO 144927","ISO 144925","ISO 144924",
     "ISO 144923","ISO 144922","ISO 134915","ISO 134914","ISO 134908",
-    "ISO 134906","ISO 134912","DV 18118"
+    "ISO 134906","ISO 134912","ISO 134907","DV 18118","DV 20084","SD 77"
   ];
 
+  /* "iso134907", "Sd77" and "DV-18118" become "ISO 134907", "SD 77", "DV 18118". */
+  w.ndTrailerName = function(t) {
+    var s = String((t && typeof t === 'object' ? t.name : t) || '').replace(/\s+/g, ' ').trim();
+    var m = /^([A-Za-z]{1,4})[\s\-#.]*(\d.*)$/.exec(s);
+    return m ? m[1].toUpperCase() + ' ' + m[2] : s;
+  };
+
+  function trailerKey(t) {
+    return w.ndTrailerName(t).toUpperCase().replace(/[\s\-#.]/g, '');
+  }
+
+  w.ndTrailerGroup = function(name) {
+    var p = String(name).split(' ')[0].toUpperCase();
+    return p === 'SD' || p === 'ISO' || p === 'DV' ? p : 'Other';
+  };
+
+  /* One of each, SD then ISO then DV then anything else, by number. */
+  w.ndTidyTrailers = function(list) {
+    var seen = {};
+    var order = { SD: 0, ISO: 1, DV: 2, Other: 3 };
+    return (list || []).map(w.ndTrailerName).filter(function(n) {
+      var k = trailerKey(n);
+      if (!k || seen[k]) return false;
+      seen[k] = true;
+      return true;
+    }).sort(function(a, b) {
+      return (order[w.ndTrailerGroup(a)] - order[w.ndTrailerGroup(b)]) ||
+        a.localeCompare(b, 'en', { numeric: true, sensitivity: 'base' });
+    });
+  };
+
+  /* The list entry meant by a typed or scanned number, or ''. A bare number
+     matches only when exactly one entry has it. */
+  w.ndMatchTrailer = function(raw, list) {
+    var want = trailerKey(raw);
+    if (!want) return '';
+    var exact = (list || []).filter(function(n) { return trailerKey(n) === want; });
+    if (exact.length) return exact[0];
+    if (!/^\d+$/.test(want)) return '';
+    var same = (list || []).filter(function(n) { return trailerKey(n).replace(/^[A-Z]+/, '') === want; });
+    return same.length === 1 ? same[0] : '';
+  };
+
   w.ndLoadTrailers = function() {
-    var saved = persistMasterLoad('nickeyTrailers');
-    if (saved) return saved;
-    return ND_DEFAULT_TRAILERS.slice();
+    return w.ndTidyTrailers(persistMasterLoad('nickeyTrailers') || ND_DEFAULT_TRAILERS);
   };
 
   w.ndSaveTrailers = function(arr) {

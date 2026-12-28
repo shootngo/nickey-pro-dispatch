@@ -419,7 +419,10 @@
         map[key] = item;
         order.push({ _ref: key });
       } else {
-        map[key] = Object.assign({}, map[key], item);
+        // An entry edited more recently wins; otherwise the second list does, as before.
+        map[key] = String(map[key].updatedAt || '') > String(item.updatedAt || '')
+          ? Object.assign({}, item, map[key])
+          : Object.assign({}, map[key], item);
       }
     }
     a.forEach(add);
