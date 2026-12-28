@@ -1,0 +1,137 @@
+/* nickey-buys.js (V 9.8)
+   Things the driver paid for and should get back (light, gas, reefer fuel, wash).
+   Stored in localStorage 'nickeyBuys', which Drive sync carries, so the list can be
+   checked against pay sheets. Deleting marks an entry, so sync cannot bring it back.
+   Also: load newer pay rates from nickey-pay-rates.json in the driver's own Drive.
+   No pay figures live in this file. */
+(function (root) {
+  'use strict';
+  var KEY = 'nickeyBuys';
+  var RATES_FILE = 'nickey-pay-rates.json';
+
+  function parse(raw) {
+    try { var v = JSON.parse(raw || '[]'); return Array.isArray(v) ? v : []; } catch (e) { return []; }
+  }
+
+  /* Union by id; the later updatedAt wins. */
+  function merge(a, b) {
+    var byId = {};
+    (a || []).concat(b || []).forEach(function (x) {
+      if (!x || !x.id) return;
+      var old = byId[x.id];
+      if (!old || String(x.updatedAt || '') > String(old.updatedAt || '')) byId[x.id] = x;
+    });
+    return Object.keys(byId).map(function (k) { return byId[k]; }).sort(function (p, q) {
+      return String(q.date).localeCompare(String(p.date)) || String(q.id).localeCompare(String(p.id));
+    });
+  }
+
+  /* Set pay by customer name (any case); unknown names are added. */
+  function applyRates(customers, rates) {
+    var list = (customers || []).map(function (c) { return Object.assign({}, c); });
+    var changes = [];
+    (rates || []).forEach(function (r) {
+      var pay = Number(r && r.pay);
+      if (!r || !r.name || !(pay > 0)) return;
+      var hit = list.filter(function (c) {
+        return String(c.name).trim().toLowerCase() === String(r.name).trim().toLowerCase();
+      })[0];
+      if (!hit) {
+        list.push({ name: r.name, limit: 0, pay: pay, address: '' });
+        changes.push(r.name + ': new, $' + pay.toFixed(2));
+      } else if (Number(hit.pay) !== pay) {
+        changes.push(hit.name + ': $' + (Number(hit.pay) || 0).toFixed(2) + ' to $' + pay.toFixed(2));
+        hit.pay = pay;
+      }
+    });
+    return { customers: list, changes: changes };
+  }
+
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = { merge: merge, applyRates: applyRates, parse: parse };
+    return;
+  }
+
+  function load() { return parse(root.localStorage.getItem(KEY)); }
+  function store(list) { root.localStorage.setItem(KEY, JSON.stringify(list)); }
+  function el(id) { return document.getElementById(id); }
+  function today() {
+    var d = new Date();
+    return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+  }
+
+  function render() {
+    var box = el('buyList');
+    box.textContent = '';
+    var live = merge(load(), []).filter(function (x) { return !x.deleted; });
+    if (!live.length) { box.textContent = 'Nothing saved yet.'; return; }
+    live.forEach(function (x) {
+      var row = document.createElement('div');
+      row.style.cssText = 'display:flex;gap:8px;align-items:center;padding:10px 0;border-bottom:1px solid #333;';
+      var text = document.createElement('div');
+      text.style.cssText = 'flex:1;min-width:0;';
+      text.textContent = x.date + '  ' + x.what + '  $' + Number(x.amount).toFixed(2) + (x.note ? '  ' + x.note : '');
+      var del = document.createElement('button');
+      del.textContent = '✕';
+      del.style.cssText = 'padding:10px 14px;background:#3a2a2a;color:#ff8888;border:none;border-radius:6px;';
+      del.onclick = function () {
+        if (!root.confirm('Remove this one?')) return;
+        store(load().map(function (y) {
+          return y.id === x.id ? Object.assign({}, y, { deleted: true, updatedAt: new Date().toISOString() }) : y;
+        }));
+        render();
+      };
+      row.appendChild(text);
+      row.appendChild(del);
+      box.appendChild(row);
+    });
+  }
+
+  root.openBuys = function () {
+    if (root.toggleMenu) root.toggleMenu();
+    el('buyDate').value = today();
+    el('buysOverlay').style.display = 'flex';
+    render();
+  };
+  root.closeBuys = function () { el('buysOverlay').style.display = 'none'; };
+  root.addBuy = function () {
+    var amount = parseFloat(el('buyAmount').value);
+    if (!(amount > 0)) { root.alert('Put in the amount first.'); return; }
+    var now = new Date().toISOString();
+    var list = load();
+    list.push({
+      id: 'BUY-' + Date.now(), date: el('buyDate').value || today(), what: el('buyWhat').value,
+      amount: Math.round(amount * 100) / 100, note: el('buyNote').value.trim(), updatedAt: now
+    });
+    store(list);
+    el('buyAmount').value = '';
+    el('buyNote').value = '';
+    render();
+  };
+
+  root.ndUpdateRates = function () {
+    var sync = root.NDSync;
+    if (!sync || !sync.isSignedIn()) { root.alert('Sign in to Cloud Sync first, then try again.'); return; }
+    var auth = { headers: { Authorization: 'Bearer ' + sync.getAccessToken() } };
+    var q = encodeURIComponent("name='" + RATES_FILE + "' and trashed=false and 'me' in owners");
+    function get(url) {
+      return root.fetch(url, auth).then(function (r) {
+        if (!r.ok) throw new Error('Drive said ' + r.status);
+        return r.json();
+      });
+    }
+    get('https://www.googleapis.com/drive/v3/files?orderBy=modifiedTime%20desc&fields=files(id)&q=' + q)
+      .then(function (found) {
+        if (!found.files || !found.files.length) throw new Error('No ' + RATES_FILE + ' in your Drive yet');
+        return get('https://www.googleapis.com/drive/v3/files/' + found.files[0].id + '?alt=media');
+      })
+      .then(function (data) {
+        var out = applyRates(parse(root.localStorage.getItem('nickeyCustomers')), data && data.rates);
+        if (!out.changes.length) { root.alert('Your rates already match.'); return; }
+        if (!root.confirm('Change these rates?\n\n' + out.changes.join('\n'))) return;
+        root.localStorage.setItem('nickeyCustomers', JSON.stringify(out.customers));
+        root.location.reload();
+      })
+      .catch(function (e) { root.alert('Could not load rates: ' + e.message); });
+  };
+})(typeof window !== 'undefined' ? window : this);

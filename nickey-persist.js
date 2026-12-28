@@ -45,7 +45,7 @@
     'nickeyInspectionHistory', 'nickeyLatestInspection', 'nickeyIntermodalHistory',
     'nickeyDraftLoad', 'nickeyTrailerInspectionDraft', 'nickeyIntermodalDraft',
     'exportFormat', 'nickeyCustomers', 'nickeyTrailers', 'geminiApiKey', 'nickeyDispatchFormState',
-    'nickeyContacts', 'nickeyCustomSDS', 'nickeyRosa.baseline'
+    'nickeyContacts', 'nickeyCustomSDS', 'nickeyRosa.baseline', 'nickeyBuys'
   ];
 
   // Hamburger Settings lists — durable local + Drive union-merge.
@@ -474,6 +474,19 @@
         value: tjson,
         ts: localTs > remoteTs ? localTs : remoteTs,
         changed: tjson !== (localVal || '[]')
+      };
+    }
+    if (key === 'nickeyBuys') {
+      var byId = {};
+      (parseArray(localVal) || []).concat(parseArray(remoteVal) || []).forEach(function (x) {
+        if (!x || !x.id) return;
+        if (!byId[x.id] || String(x.updatedAt || '') > String(byId[x.id].updatedAt || '')) byId[x.id] = x;
+      });
+      var buys = JSON.stringify(Object.keys(byId).sort().map(function (k) { return byId[k]; }));
+      return {
+        value: buys,
+        ts: localTs > remoteTs ? localTs : remoteTs,
+        changed: buys !== (localVal || '[]')
       };
     }
     if (OBJECT_UNION_KEYS[key]) {

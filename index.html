@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no">
-<title>Nickey Professional Dispatch V 9.7</title>
+<title>Nickey Professional Dispatch V 9.8</title>
 <meta name="theme-color" content="#1e3a8a">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="favicon.ico" sizes="48x48">
@@ -164,7 +164,7 @@ body.nd-menu-open{overflow:hidden}
 </head>
 <body>
 <div class="splash-overlay" id="splashOverlay">
-  <div class="splash-title">NICKEY DISPATCH<div class="splash-version">V 9.7</div></div>
+  <div class="splash-title">NICKEY DISPATCH<div class="splash-version">V 9.8</div></div>
   <div class="splash-truck-wrap">
     <img class="splash-truck-img" id="splashTruckImg" alt="">
     <div class="splash-flames"></div>
@@ -173,7 +173,7 @@ body.nd-menu-open{overflow:hidden}
   <div class="splash-loading"><span></span><span></span><span></span></div>
 </div>
 <div class="hdr">
-  <div class="hdr-logo">NICKEY DISPATCH <span style="font-size:16px;color:#ffd700">V 9.7</span></div>
+  <div class="hdr-logo">NICKEY DISPATCH <span style="font-size:16px;color:#ffd700">V 9.8</span></div>
   <div style="display:flex;align-items:center;gap:12px;">
     <div class="driver-badge" id="driverBadge">👤 Loading...</div>
     <div class="hamburger" onclick="toggleMenu()">☰</div>
@@ -350,6 +350,7 @@ body.nd-menu-open{overflow:hidden}
     <div class="menu-item" onclick="sendEmail()">✉️ Email Dispatch Report</div>
     <div class="menu-item" onclick="pushToRosaManual()" style="background:linear-gradient(135deg,#2a2500 0%,#3a3000 100%);color:#ffd700;border:1px solid #ffd700;">📤 Push to Rosa</div>
     <div class="menu-item" onclick="viewSavedRecords()">📋 View Saved Records</div>
+    <div class="menu-item" onclick="openBuys()">🧾 Paid It Myself</div>
     <div class="menu-item" id="nickeyExportMenuItem" onclick="exportNickeyBackup()">📦 Export backup</div>
     <div class="menu-item" id="nickeyImportMenuItem" onclick="importNickeyBackup()">📥 Import backup</div>
     <div class="menu-item" id="nickeyRestoreMenuItem" onclick="restoreNickeyDriveBackup()">☁️ Restore from Drive backup</div>
@@ -470,6 +471,19 @@ body.nd-menu-open{overflow:hidden}
     </div>
   </div>
 </div>
+<div class="emerg-overlay" id="buysOverlay">
+  <div class="emerg-modal" style="border-color:#ffd700;max-width:520px;">
+    <div class="emerg-header" style="background:#1e3a8a;"><div class="emerg-title">🧾 PAID IT MYSELF</div><div class="emerg-close" onclick="closeBuys()">✕</div></div>
+    <div style="padding:14px;">
+      <input type="date" id="buyDate" style="width:100%;box-sizing:border-box;padding:14px;margin-bottom:10px;background:#111;color:#fff;border:1px solid #555;border-radius:8px;font-size:18px;">
+      <select id="buyWhat" style="width:100%;box-sizing:border-box;padding:14px;margin-bottom:10px;background:#111;color:#fff;border:1px solid #555;border-radius:8px;font-size:18px;"><option>Reefer fuel</option><option>Gas</option><option>Light</option><option>Parts or straps</option><option>Wash</option><option>Motel</option><option>Other</option></select>
+      <input type="number" inputmode="decimal" step="0.01" id="buyAmount" placeholder="Amount" style="width:100%;box-sizing:border-box;padding:14px;margin-bottom:10px;background:#111;color:#fff;border:1px solid #555;border-radius:8px;font-size:18px;">
+      <input type="text" id="buyNote" placeholder="Pickup # or note" style="width:100%;box-sizing:border-box;padding:14px;margin-bottom:10px;background:#111;color:#fff;border:1px solid #555;border-radius:8px;font-size:18px;">
+      <button onclick="addBuy()" style="width:100%;padding:16px;background:#2a2500;color:#ffd700;border:1px solid #ffd700;border-radius:8px;font-size:18px;font-weight:700;">Save</button>
+      <div id="buyList" style="margin-top:12px;max-height:260px;overflow-y:auto;color:#ddd;"></div>
+    </div>
+  </div>
+</div>
 <div class="emerg-overlay" id="settingsOverlay">
   <div class="emerg-modal" style="border-color:#ffd700;max-width:520px;">
     <div class="emerg-header" style="background:#1e3a8a;"><div class="emerg-title">⚙️ SETTINGS</div><div class="emerg-close" onclick="closeSettings()">✕</div></div>
@@ -481,7 +495,7 @@ body.nd-menu-open{overflow:hidden}
       <button onclick="switchSettingsTab(4)" id="tab4" style="padding:10px;font-size:13px;background:#333;color:#ddd;border:none;border-radius:6px;font-weight:700;">Bot</button>
       <button onclick="switchSettingsTab(5)" id="tab5" style="padding:10px;font-size:13px;background:#333;color:#ddd;border:none;border-radius:6px;font-weight:700;">Rosa</button>
     </div>
-    <div id="settingsCustomers" style="padding:14px 14px 0;"><div id="customerList" style="max-height:300px;overflow-y:auto;"></div><button onclick="addNewCustomer()" style="width:100%;margin-top:14px;padding:14px;background:#2a2500;color:#ffd700;border:1px solid #ffd700;border-radius:8px;font-weight:700;">+ Add New Customer</button></div>
+    <div id="settingsCustomers" style="padding:14px 14px 0;"><div id="customerList" style="max-height:300px;overflow-y:auto;"></div><button onclick="addNewCustomer()" style="width:100%;margin-top:14px;padding:14px;background:#2a2500;color:#ffd700;border:1px solid #ffd700;border-radius:8px;font-weight:700;">+ Add New Customer</button><button onclick="ndUpdateRates()" style="width:100%;margin-top:10px;padding:14px;background:#1a3a1a;color:#a5d6a7;border:1px solid #4caf50;border-radius:8px;font-weight:700;">⬇ Update pay rates from Drive</button></div>
     <div id="settingsTrailers" style="display:none;padding:14px 14px 0;"><div id="trailerList" style="max-height:300px;overflow-y:auto;"></div><button onclick="addNewTrailer()" style="width:100%;margin-top:14px;padding:14px;background:#2a2500;color:#ffd700;border:1px solid #ffd700;border-radius:8px;font-weight:700;">+ Add New Trailer</button></div>
     <div id="settingsContacts" style="display:none;padding:14px 14px 0;">
       <div style="font-size:12px;color:#888;margin-bottom:10px;line-height:1.4;">Email addresses used by the app. Edit any entry to update where reports are sent.</div>
@@ -529,6 +543,7 @@ body.nd-menu-open{overflow:hidden}
 </div>
 <script src="nickey-shared.js"></script>
 <script src="nickey-persist.js"></script>
+<script src="nickey-buys.js"></script>
 <script src="nickey-rosa-baseline.js"></script>
 <script src="ndsync.js" defer></script>
 <script src="nickey-bot-drive-inbox.js" defer></script>
@@ -2175,7 +2190,7 @@ function sendEmail() {
     if (insp.remarks) body += `\n  REMARKS:\n  ${insp.remarks}\n`;
   });
 
-  body += `\n\nSent from Nickey Dispatch V 9.7`;
+  body += `\n\nSent from Nickey Dispatch V 9.8`;
 
   const subject = `Dispatch Report - ${state.tki || 'Trailer'} - ${date}`;
 
