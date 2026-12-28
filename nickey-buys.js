@@ -127,6 +127,20 @@
   var SEEN = 'nickeyRatesSeen';
   var busy = false;
 
+  /* Applies pay-sheet rates and says what changed. Returns null if the phone could not save them. */
+  root.ndApplyRates = function (rates) {
+    var out = applyRates(root.ndLoadCustomers(), rates);
+    if (out.touched) {
+      if (root.ndSaveCustomers(out.customers) === false) return null;
+      if (root.reloadHamburgerLists) root.reloadHamburgerLists();
+    }
+    if (out.changes.length) {
+      root.alert('Pay rates updated from your pay sheets:\n\n' + out.changes.join('\n') +
+        '\n\nAn earlier number can be put back in Settings, Customers.');
+    }
+    return out;
+  };
+
   /* Reads the newest rates file in the driver's Drive and applies what changed.
      force: the button was tapped, so read it again and say what happened. */
   root.ndAutoRates = function (force) {
@@ -152,18 +166,10 @@
         var mark = file.id + ' ' + file.modifiedTime;
         if (!force && root.localStorage.getItem(SEEN) === mark) return null;
         return get('https://www.googleapis.com/drive/v3/files/' + file.id + '?alt=media').then(function (data) {
-          var out = applyRates(root.ndLoadCustomers(), data && data.rates);
-          if (out.touched) {
-            if (root.ndSaveCustomers(out.customers) === false) throw new Error('Could not save the rates on this phone');
-            if (root.reloadHamburgerLists) root.reloadHamburgerLists();
-          }
+          var out = root.ndApplyRates(data && data.rates);
+          if (!out) throw new Error('Could not save the rates on this phone');
           root.localStorage.setItem(SEEN, mark);
-          if (out.changes.length) {
-            root.alert('Pay rates updated from your pay sheets:\n\n' + out.changes.join('\n') +
-              '\n\nAn earlier number can be put back in Settings, Customers.');
-          } else if (force) {
-            root.alert('Your rates already match.');
-          }
+          if (!out.changes.length && force) root.alert('Your rates already match.');
           return out;
         });
       })

@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no">
-<title>Nickey Professional Dispatch V 9.9</title>
+<title>Nickey Professional Dispatch V 10.0</title>
 <meta name="theme-color" content="#1e3a8a">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="favicon.ico" sizes="48x48">
@@ -164,7 +164,7 @@ body.nd-menu-open{overflow:hidden}
 </head>
 <body>
 <div class="splash-overlay" id="splashOverlay">
-  <div class="splash-title">NICKEY DISPATCH<div class="splash-version">V 9.9</div></div>
+  <div class="splash-title">NICKEY DISPATCH<div class="splash-version">V 10.0</div></div>
   <div class="splash-truck-wrap">
     <img class="splash-truck-img" id="splashTruckImg" alt="">
     <div class="splash-flames"></div>
@@ -173,7 +173,7 @@ body.nd-menu-open{overflow:hidden}
   <div class="splash-loading"><span></span><span></span><span></span></div>
 </div>
 <div class="hdr">
-  <div class="hdr-logo">NICKEY DISPATCH <span style="font-size:16px;color:#ffd700">V 9.9</span></div>
+  <div class="hdr-logo">NICKEY DISPATCH <span style="font-size:16px;color:#ffd700">V 10.0</span></div>
   <div style="display:flex;align-items:center;gap:12px;">
     <div class="driver-badge" id="driverBadge">👤 Loading...</div>
     <div class="hamburger" onclick="toggleMenu()">☰</div>
@@ -546,6 +546,7 @@ body.nd-menu-open{overflow:hidden}
 <script src="nickey-buys.js"></script>
 <script src="nickey-rosa-baseline.js"></script>
 <script src="ndsync.js" defer></script>
+<script src="nickey-dropbox.js" defer></script>
 <script src="nickey-bot-drive-inbox.js" defer></script>
 <script src="nickey-bot-client.js" defer></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js" defer></script>
@@ -1707,6 +1708,8 @@ function applyBolToForm() {
     if (typeof calcAndUpdate === 'function') calcAndUpdate();
   }
   if (f.trailerNumber) ndTrailerFromPaper(f.trailerNumber);
+  // Gallons depend on the trailer type, so work them out again now that it is set.
+  if (typeof calcAndUpdate === 'function') calcAndUpdate();
   if (nts) nts.value = patch.notes;
   closeBolReview();
   closeBolScanner();
@@ -2277,7 +2280,7 @@ function sendEmail() {
     if (insp.remarks) body += `\n  REMARKS:\n  ${insp.remarks}\n`;
   });
 
-  body += `\n\nSent from Nickey Dispatch V 9.9`;
+  body += `\n\nSent from Nickey Dispatch V 10.0`;
 
   const subject = `Dispatch Report - ${state.tki || 'Trailer'} - ${date}`;
 

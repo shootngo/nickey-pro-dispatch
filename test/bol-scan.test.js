@@ -332,3 +332,22 @@ describe('review HTML highlights a pickup mismatch', () => {
     assert.doesNotMatch(html, /does not match/);
   });
 });
+
+describe('trailer and net weight from the bill', () => {
+  const read = (o) => bol.parseBolJson(JSON.stringify(o));
+  it('takes Cont. ID as the SD trailer on a Super D load', () => {
+    assert.equal(read({ product: 'PERSYNT 500 Super D BULK', containerId: '37' }).trailerNumber, 'SD 37');
+  });
+  it('takes the ISO number on tank loads, wherever it was read', () => {
+    assert.equal(read({ isoNumber: 'ISO 123456', containerId: '12' }).trailerNumber, 'ISO 123456');
+    assert.equal(read({ seals: '111-222 ISO# 123456' }).trailerNumber, 'ISO 123456');
+  });
+  it('does not guess from Cont. ID on other loads', () => {
+    assert.equal(read({ product: 'Peracetic acid', containerId: '37' }).trailerNumber, '');
+    assert.equal(read({ notes: 'ISO 9001 certified site' }).trailerNumber, '');
+  });
+  it('uses gross minus tare when the tare was read as net', () => {
+    assert.equal(read({ tankerWeight: '40,140', grossWeight: '70,400', tareWeight: '40,140' }).tankerWeight, '30260');
+    assert.equal(read({ tankerWeight: '30,260', grossWeight: '70,400', tareWeight: '40,140' }).tankerWeight, '30260');
+  });
+});

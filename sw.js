@@ -12,7 +12,7 @@
 
 'use strict';
 
-const CACHE_VERSION = 'nickey-v9.9';
+const CACHE_VERSION = 'nickey-v10.0';
 const CACHE_NAME    = 'nickey-shell-' + CACHE_VERSION;
 const FONT_CACHE    = 'nickey-fonts-' + CACHE_VERSION;
 
@@ -30,6 +30,7 @@ const PRECACHE_URLS = [
   './nickey-persist.js',
   './nickey-buys.js',
   './ndsync.js',
+  './nickey-dropbox.js',
   './nickey-bot-drive-inbox.js',
   './nickey-bot-client.js',
   './nickey-rosa-push.js',

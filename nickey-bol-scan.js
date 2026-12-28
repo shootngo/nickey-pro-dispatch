@@ -33,7 +33,8 @@
    *
    * Pickup # = Delivery no. NEVER Shipment no. / Order no. / PO no.
    * Tanker weight = Net LB, never Gross / Tare / 100%-basis adjusted wt.
-   * Cont. ID is not a trailer number.
+   * Trailer: "ISO ######" printed by the Seals wins. On a Super D load, Cont. ID is
+   * the SD trailer number (Cont. ID 37 = SD 37).
    */
   var BOL_FIELD_GROUPS = [
     { id: 'pickup', title: 'Pickup' },
@@ -57,7 +58,7 @@
     { key: 'consignee', label: 'Ship-to / Customer', formId: 'customerSelect', group: 'parties' },
     { key: 'originCity', label: 'Origin', formId: null, notesPrefix: 'Origin', group: 'parties' },
     { key: 'destCity', label: 'Destination', formId: null, notesPrefix: 'Dest', group: 'parties' },
-    { key: 'trailerNumber', label: 'Trailer #', formId: 'tki', group: 'ids', hint: 'Not Cont. ID' },
+    { key: 'trailerNumber', label: 'Trailer #', formId: 'tki', group: 'ids', hint: 'Super D: Cont. ID. Tanks: ISO number by the Seals' },
     { key: 'shipmentNumber', label: 'Shipment no.', formId: null, notesPrefix: 'Shipment no.', group: 'ids' },
     { key: 'orderNumber', label: 'Order no.', formId: null, notesPrefix: 'Order no.', group: 'ids' },
     { key: 'poNumber', label: 'PO no.', formId: null, notesPrefix: 'PO no.', group: 'ids' },
@@ -203,6 +204,34 @@
   }
 
   /**
+   * ISO tank loads print "ISO" and 6 digits by the Seals. On Super D loads the trailer is
+   * only given as Cont. ID. Otherwise keep what was read as a trailer number.
+   */
+  function resolveTrailer(fields, parsed) {
+    var texts = [parsed && parsed.isoNumber, fields.trailerNumber, fields.seals, fields.notes, fields.containerId];
+    for (var i = 0; i < texts.length; i++) {
+      var iso = /\bISO\s*(?:TANK)?\s*(?:NO\.?)?[\s#:\-]*(\d{6})\b/i.exec(String(texts[i] || ''));
+      if (iso) return 'ISO ' + iso[1];
+    }
+    var bare = /^\s*(\d{6})\s*$/.exec(String((parsed && parsed.isoNumber) || ''));
+    if (bare) return 'ISO ' + bare[1];
+    var cont = /^\s*(?:SD)?[\s\-#]*0*(\d{1,3}(?:-\d+)?)\s*$/i.exec(String(fields.containerId || ''));
+    if (cont && /super\s*-?\s*d\b/i.test(String(fields.product || ''))) return 'SD ' + cont[1];
+    return fields.trailerNumber;
+  }
+
+  /**
+   * Net is Gross minus Tare. If the net read is missing or is really the gross or tare
+   * figure (a handwritten number in the net column), use the difference.
+   */
+  function resolveNetWeight(fields) {
+    var net = fields.tankerWeight;
+    var diff = Number(fields.grossWeight) - Number(fields.tareWeight);
+    if (diff > 0 && (!net || net === fields.tareWeight || net === fields.grossWeight)) return String(diff);
+    return net;
+  }
+
+  /**
    * Pickup # is Delivery no. Never Shipment / Order / PO.
    */
   function resolvePickupNumber(parsed) {
@@ -259,6 +288,8 @@
       var wgt = normalizeWeight(parsed.weight);
       if (wgt && wgt !== out.grossWeight) out.tankerWeight = wgt;
     }
+    out.tankerWeight = resolveNetWeight(out);
+    out.trailerNumber = resolveTrailer(out, parsed);
     return out;
   }
 
@@ -285,10 +316,11 @@
       '  "tareWeight": "Tare weight pounds",',
       '  "shipper": "Shipper name (e.g. Evonik Corporation) — NOT ship-to",',
       '  "consignee": "Ship-to / consignee name (e.g. VI-JON, INC.) — NOT the shipper",',
-      '  "trailerNumber": "trailer or tanker number if printed. Cont. ID is NOT a trailer number.",',
+      '  "trailerNumber": "trailer or tanker number if printed with a trailer, tanker or ISO label",',
+      '  "isoNumber": "the word ISO and the number after it (e.g. ISO 123456), usually printed just above or below Seals. Empty if none",',
       '  "originCity": "shipper city and state (e.g. Memphis, TN)",',
       '  "destCity": "ship-to city and state (e.g. Smyrna, TN)",',
-      '  "containerId": "Cont. ID (e.g. 77)",',
+      '  "containerId": "Cont. ID (e.g. 37)",',
       '  "seals": "seal numbers as printed",',
       '  "materialNo": "Material no.",',
       '  "batch": "Batch",',
@@ -299,6 +331,7 @@
       'Rules:',
       '- pickupNumber / deliveryNumber = Delivery no. NEVER Shipment no., Order no., or PO no.',
       '- tankerWeight = Net LB. On Evonik Short Form that is the Net Weight row (43,120 LB), not Gross 74,240 or Tare 31,120.',
+      '- Use printed numbers for weights. Ignore handwriting. The Net row under Gross and Tare is the net weight.',
       '- product is the chemical (PERSYNT 500 Super D BULK), not the customer.',
       '- Keep shipmentNumber, orderNumber, poNumber, materialNo, batch, customerMaterialNo, containerId, seals as their own fields.'
     ];

@@ -282,7 +282,7 @@
     pill.innerHTML = '<span class="ndot"></span><span id="ndsyncPillText">Not signed in</span>';
     pill.addEventListener('click', () => {
       // One tap to renew when Google's token expired — user gesture lets GIS open.
-      if (reconnectNeeded && loginHint() && !tokenUsable()) {
+      if (reconnectNeeded && loginHint() && !tokenUsable() && !dropBoxOn()) {
         lastError = null;
         showPill('syncing', 'Reconnecting...', 0);
         loadGIS().then(() => {
@@ -401,10 +401,15 @@
     }
   }
 
+  function dropBoxOn(){
+    return !!(window.NickeyDropBox && window.NickeyDropBox.isOn());
+  }
+
   function showPill(state, text){
     const pill = document.getElementById('ndsyncPill');
     const textEl = document.getElementById('ndsyncPillText');
     if (!pill || !textEl) return;
+    if (dropBoxOn() && !tokenUsable() && !lastError) { window.NickeyDropBox.paintStatus(); return; }
     pill.className = 'show' + (state ? ' ' + state : '');
     textEl.textContent = text;
   }
@@ -1252,6 +1257,7 @@
     openModal, closeModal,
     // Call straight from a Save tap: Google only hands out a new pass on a tap.
     renewOnTap(){
+      if (dropBoxOn() && !tokenUsable()) return false;
       if (tokenValid() || !loginHint() || !navigator.onLine || silentRefreshPending) return false;
       if (!ensureTokenClient()) return false;
       lastError = null;
