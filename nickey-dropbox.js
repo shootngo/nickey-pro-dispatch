@@ -110,8 +110,19 @@
     if (WATCH.indexOf(key) !== -1) changed();
   };
 
+  /* Until the address and code are in, the menu entry says so and looks switched off. */
+  function paintItem() {
+    var item = root.document && root.document.getElementById('nickeyDropBoxMenuItem');
+    if (!item) return;
+    var on = isOn();
+    item.textContent = on ? '📮 Drop box (on, sends without sign-in)' : '📮 Drop box: NOT SET UP YET';
+    item.style.opacity = on ? '1' : '0.5';
+  }
+
   function setUp() {
     if (root.toggleMenu) root.toggleMenu();
+    if (!isOn() && !root.confirm('The drop box is not set up yet, so it is not sending anything.\n\n' +
+        'Tap OK only if you have the web address and secret code from the computer setup.')) return;
     if (isOn() && !root.confirm('The drop box is on.\n\nOK: change the address or code.\nCancel: leave it as it is.')) {
       send();
       return;
@@ -121,6 +132,9 @@
     url = url.trim();
     if (!url) {
       drop(URL_KEY); drop(CODE_KEY); drop(DIRTY_KEY);
+      paintItem();
+      var signedIn = !!(root.NDSync && root.NDSync.isSignedIn());
+      paint(signedIn ? 'signed-in' : '', signedIn ? '✓ Synced' : 'Not signed in');
       root.alert('Drop box is off.');
       return;
     }
@@ -131,11 +145,13 @@
     put(URL_KEY, url);
     put(CODE_KEY, code.trim());
     post('ping').then(function () {
+      paintItem();
       root.alert('Drop box is connected. Your saves now send by themselves.');
       return send();
     }).catch(function (e) {
       if (oldUrl) put(URL_KEY, oldUrl); else drop(URL_KEY);
       if (oldCode) put(CODE_KEY, oldCode); else drop(CODE_KEY);
+      paintItem();
       root.alert('Could not connect: ' + e.message);
     });
   }
@@ -147,9 +163,9 @@
     item.className = 'menu-item';
     item.id = 'nickeyDropBoxMenuItem';
     item.style.cursor = 'pointer';
-    item.textContent = '📮 Drop box (sends without sign-in)';
     item.addEventListener('click', setUp);
     menu.appendChild(item);
+    paintItem();
   }
 
   root.NickeyDropBox = { isOn: isOn, send: send, setUp: setUp, paintStatus: paintStatus };
