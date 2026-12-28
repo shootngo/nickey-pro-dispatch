@@ -335,19 +335,30 @@ describe('review HTML highlights a pickup mismatch', () => {
 
 describe('trailer and net weight from the bill', () => {
   const read = (o) => bol.parseBolJson(JSON.stringify(o));
-  it('takes Cont. ID as the SD trailer on a Super D load', () => {
-    assert.equal(read({ product: 'PERSYNT 500 Super D BULK', containerId: '37' }).trailerNumber, 'SD 37');
+  it('takes a Cont. ID number as an SD trailer', () => {
+    assert.equal(read({ containerId: '37' }).trailerNumber, 'SD 37');
+    assert.equal(read({ containerId: '4957' }).trailerNumber, 'SD 4957');
   });
-  it('takes the ISO number on tank loads, wherever it was read', () => {
-    assert.equal(read({ isoNumber: 'ISO 123456', containerId: '12' }).trailerNumber, 'ISO 123456');
+  it('takes tank container numbers as ISO, however they are labelled', () => {
+    assert.equal(read({ isoNumber: 'EURU- 123456' }).trailerNumber, 'ISO 123456');
+    assert.equal(read({ isoNumber: 'Isotainer: 123456' }).trailerNumber, 'ISO 123456');
     assert.equal(read({ seals: '111-222 ISO# 123456' }).trailerNumber, 'ISO 123456');
+    assert.equal(read({ notes: '* TCLU 123456' }).trailerNumber, 'ISO 123456');
+    assert.equal(read({ trailerNumber: '123456' }).trailerNumber, 'ISO 123456');
   });
-  it('does not guess from Cont. ID on other loads', () => {
-    assert.equal(read({ product: 'Peracetic acid', containerId: '37' }).trailerNumber, '');
-    assert.equal(read({ notes: 'ISO 9001 certified site' }).trailerNumber, '');
+  it('does not take other numbers as a trailer', () => {
+    assert.equal(read({ notes: 'ISO 9001 certified site', seals: 'A1933051, A1933052' }).trailerNumber, '');
+    assert.equal(read({ containerId: '' }).trailerNumber, '');
   });
-  it('uses gross minus tare when the tare was read as net', () => {
+  it('leaves another shipper\'s number for the driver to name the kind', () => {
+    assert.equal(read({ shipper: 'Some Freight Co', trailerNumber: '53012' }).trailerNumber, '53012');
+    assert.equal(read({ shipper: 'Some Freight Co', trailerNumber: '123456' }).trailerNumber, '123456');
+    assert.equal(read({ shipper: 'Some Freight Co', containerId: '12' }).trailerNumber, '12');
+    assert.equal(read({ shipper: 'Evonik Corporation', containerId: '37' }).trailerNumber, 'SD 37');
+  });
+  it('uses gross minus tare only when both were read', () => {
     assert.equal(read({ tankerWeight: '40,140', grossWeight: '70,400', tareWeight: '40,140' }).tankerWeight, '30260');
-    assert.equal(read({ tankerWeight: '30,260', grossWeight: '70,400', tareWeight: '40,140' }).tankerWeight, '30260');
+    assert.equal(read({ tankerWeight: '39,036', grossWeight: '39,036', tareWeight: '0' }).tankerWeight, '39036');
+    assert.equal(read({ grossWeight: '70,400' }).tankerWeight, '');
   });
 });

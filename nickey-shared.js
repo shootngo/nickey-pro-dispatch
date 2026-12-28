@@ -136,13 +136,13 @@
 
   w.ndTrailerGroup = function(name) {
     var p = String(name).split(' ')[0].toUpperCase();
-    return p === 'SD' || p === 'ISO' || p === 'DV' ? p : 'Other';
+    return p === 'SD' || p === 'ISO' || p === 'DV' || p === 'FB' ? p : 'Other';
   };
 
-  /* One of each, SD then ISO then DV then anything else, by number. */
+  /* One of each, SD then ISO then DV then FB then anything else, by number. */
   w.ndTidyTrailers = function(list) {
     var seen = {};
-    var order = { SD: 0, ISO: 1, DV: 2, Other: 3 };
+    var order = { SD: 0, ISO: 1, DV: 2, FB: 3, Other: 4 };
     return (list || []).map(w.ndTrailerName).filter(function(n) {
       var k = trailerKey(n);
       if (!k || seen[k]) return false;

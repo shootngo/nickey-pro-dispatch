@@ -33,8 +33,9 @@
    *
    * Pickup # = Delivery no. NEVER Shipment no. / Order no. / PO no.
    * Tanker weight = Net LB, never Gross / Tare / 100%-basis adjusted wt.
-   * Trailer: "ISO ######" printed by the Seals wins. On a Super D load, Cont. ID is
-   * the SD trailer number (Cont. ID 37 = SD 37).
+   * Trailer (Frank's rules): a Cont. ID number is always the SD trailer (37 = SD 37).
+   * A trailer number printed any other way, by the Seals, is always an ISO tank
+   * ("EURU- 134906", "Isotainer: 134915", "ISO 144925").
    */
   var BOL_FIELD_GROUPS = [
     { id: 'pickup', title: 'Pickup' },
@@ -58,7 +59,7 @@
     { key: 'consignee', label: 'Ship-to / Customer', formId: 'customerSelect', group: 'parties' },
     { key: 'originCity', label: 'Origin', formId: null, notesPrefix: 'Origin', group: 'parties' },
     { key: 'destCity', label: 'Destination', formId: null, notesPrefix: 'Dest', group: 'parties' },
-    { key: 'trailerNumber', label: 'Trailer #', formId: 'tki', group: 'ids', hint: 'Super D: Cont. ID. Tanks: ISO number by the Seals' },
+    { key: 'trailerNumber', label: 'Trailer #', formId: 'tki', group: 'ids', hint: 'Cont. ID = SD trailer. Number by the Seals = ISO tank' },
     { key: 'shipmentNumber', label: 'Shipment no.', formId: null, notesPrefix: 'Shipment no.', group: 'ids' },
     { key: 'orderNumber', label: 'Order no.', formId: null, notesPrefix: 'Order no.', group: 'ids' },
     { key: 'poNumber', label: 'PO no.', formId: null, notesPrefix: 'PO no.', group: 'ids' },
@@ -204,19 +205,27 @@
   }
 
   /**
-   * ISO tank loads print "ISO" and 6 digits by the Seals. On Super D loads the trailer is
-   * only given as Cont. ID. Otherwise keep what was read as a trailer number.
+   * Tank containers are printed as ISO, Isotainer or a 4-letter container code ending in U
+   * (EURU), then 6 digits. A Cont. ID number is an SD trailer. Any other 6-digit trailer
+   * number is an ISO tank.
    */
   function resolveTrailer(fields, parsed) {
-    var texts = [parsed && parsed.isoNumber, fields.trailerNumber, fields.seals, fields.notes, fields.containerId];
+    // The automatic rules are for his Evonik tanker bills. Another shipper's number is
+    // passed on as printed, and the driver picks SD, ISO, DV or FB.
+    var shipper = String(fields.shipper || '').trim();
+    var evonik = !shipper || /evonik/i.test(shipper);
+    var texts = [parsed && parsed.isoNumber, fields.trailerNumber, fields.containerId, fields.seals, fields.notes];
     for (var i = 0; i < texts.length; i++) {
-      var iso = /\bISO\s*(?:TANK)?\s*(?:NO\.?)?[\s#:\-]*(\d{6})\b/i.exec(String(texts[i] || ''));
-      if (iso) return 'ISO ' + iso[1];
+      var text = String(texts[i] || '');
+      var tank = /\b(?:ISO(?:\s*-?\s*(?:TAINER|TANK))?|EURU)\b\s*(?:NO\b\.?)?[\s#:.\-]*(\d{6})\b/i.exec(text) ||
+        /\b[A-Z]{3}U[\s\-]*(\d{6})\b/.exec(text);
+      if (tank) return 'ISO ' + tank[1];
     }
-    var bare = /^\s*(\d{6})\s*$/.exec(String((parsed && parsed.isoNumber) || ''));
+    if (!evonik) return fields.trailerNumber || fields.containerId;
+    var cont = /^\s*(?:SD)?[\s\-#]*0*([1-9]\d{0,4}(?:-\d+)?)\s*$/i.exec(String(fields.containerId || ''));
+    if (cont) return 'SD ' + cont[1];
+    var bare = /^\s*(\d{6})\s*$/.exec(String((parsed && parsed.isoNumber) || fields.trailerNumber || ''));
     if (bare) return 'ISO ' + bare[1];
-    var cont = /^\s*(?:SD)?[\s\-#]*0*(\d{1,3}(?:-\d+)?)\s*$/i.exec(String(fields.containerId || ''));
-    if (cont && /super\s*-?\s*d\b/i.test(String(fields.product || ''))) return 'SD ' + cont[1];
     return fields.trailerNumber;
   }
 
@@ -227,7 +236,7 @@
   function resolveNetWeight(fields) {
     var net = fields.tankerWeight;
     var diff = Number(fields.grossWeight) - Number(fields.tareWeight);
-    if (diff > 0 && (!net || net === fields.tareWeight || net === fields.grossWeight)) return String(diff);
+    if (fields.tareWeight && diff > 0 && (!net || net === fields.tareWeight || net === fields.grossWeight)) return String(diff);
     return net;
   }
 
@@ -316,8 +325,8 @@
       '  "tareWeight": "Tare weight pounds",',
       '  "shipper": "Shipper name (e.g. Evonik Corporation) — NOT ship-to",',
       '  "consignee": "Ship-to / consignee name (e.g. VI-JON, INC.) — NOT the shipper",',
-      '  "trailerNumber": "trailer or tanker number if printed with a trailer, tanker or ISO label",',
-      '  "isoNumber": "the word ISO and the number after it (e.g. ISO 123456), usually printed just above or below Seals. Empty if none",',
+      '  "trailerNumber": "number printed with a trailer, tanker, ISO, van, flatbed or equipment label. Copy it as printed. Never the truck number",',
+      '  "isoNumber": "tank container number, usually just above or below Seals. It may be labelled ISO, Isotainer or a 4-letter code such as EURU, then 6 digits. Copy the label and the number. Empty if none",',
       '  "originCity": "shipper city and state (e.g. Memphis, TN)",',
       '  "destCity": "ship-to city and state (e.g. Smyrna, TN)",',
       '  "containerId": "Cont. ID (e.g. 37)",',

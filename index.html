@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no">
-<title>Nickey Professional Dispatch V 10.0</title>
+<title>Nickey Professional Dispatch V 10.1</title>
 <meta name="theme-color" content="#1e3a8a">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="favicon.ico" sizes="48x48">
@@ -164,7 +164,7 @@ body.nd-menu-open{overflow:hidden}
 </head>
 <body>
 <div class="splash-overlay" id="splashOverlay">
-  <div class="splash-title">NICKEY DISPATCH<div class="splash-version">V 10.0</div></div>
+  <div class="splash-title">NICKEY DISPATCH<div class="splash-version">V 10.1</div></div>
   <div class="splash-truck-wrap">
     <img class="splash-truck-img" id="splashTruckImg" alt="">
     <div class="splash-flames"></div>
@@ -173,7 +173,7 @@ body.nd-menu-open{overflow:hidden}
   <div class="splash-loading"><span></span><span></span><span></span></div>
 </div>
 <div class="hdr">
-  <div class="hdr-logo">NICKEY DISPATCH <span style="font-size:16px;color:#ffd700">V 10.0</span></div>
+  <div class="hdr-logo">NICKEY DISPATCH <span style="font-size:16px;color:#ffd700">V 10.1</span></div>
   <div style="display:flex;align-items:center;gap:12px;">
     <div class="driver-badge" id="driverBadge">👤 Loading...</div>
     <div class="hamburger" onclick="toggleMenu()">☰</div>
@@ -751,14 +751,48 @@ function ndTrailerChosen(s){
   calcAndUpdate();
 }
 /* A trailer read off a text or bill of lading: pick it, or offer to save it. */
-function ndTrailerFromPaper(raw){
+// A number with no type on it, from a scan: one tap on the kind saves it.
+function ndAskTrailerKind(number,done){
+  const bg=document.createElement('div');
+  bg.id='ndTrailerKind';
+  bg.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,0.9);z-index:100000;display:flex;align-items:center;justify-content:center;padding:20px;';
+  const box=document.createElement('div');
+  box.style.cssText='background:#0a0a0a;border:2px solid #ffd700;border-radius:14px;padding:20px;max-width:380px;width:100%;text-align:center;';
+  const title=document.createElement('div');
+  title.style.cssText='color:#ffd700;font-size:20px;font-weight:700;margin-bottom:14px;';
+  title.textContent='New trailer '+number+'. What kind is it?';
+  box.appendChild(title);
+  [['SD','SD (Super D)'],['ISO','ISO tank'],['DV','DV (dry van)'],['FB','FB (flatbed)'],['','Not a trailer, skip']].forEach(function(kind){
+    const b=document.createElement('button');
+    b.type='button';
+    b.dataset.kind=kind[0];
+    b.textContent=kind[1];
+    b.style.cssText='display:block;width:100%;padding:16px;margin-top:8px;border-radius:8px;font-size:18px;font-weight:700;border:1px solid #444;background:'+(kind[0]?'#1e3a8a':'#1a1a1a')+';color:'+(kind[0]?'#ffd700':'#aaa')+';';
+    b.addEventListener('click',function(){
+      bg.remove();
+      if(kind[0])ndKeepTrailer(kind[0]+' '+number);
+      done();
+    });
+    box.appendChild(b);
+  });
+  bg.appendChild(box);
+  document.body.appendChild(bg);
+}
+// done runs once the trailer is settled.
+function ndTrailerFromPaper(raw,done){
+  done=done||function(){};
   let name=ndMatchTrailer(raw,allTrailers);
+  if(!name&&/^\s*#?\s*\d[\d-]*\s*$/.test(String(raw))){
+    ndAskTrailerKind(String(raw).replace(/[#\s]/g,''),done);
+    return;
+  }
   if(!name){
     const typed=prompt('This trailer is not in your list yet. Save it as:',ndTrailerName(raw));
     name=ndTrailerName(typed||'');
-    if(!name)return;
+    if(!name){done();return;}
   }
   ndKeepTrailer(name);
+  done();
 }
 function reloadHamburgerLists(){
   customers = ndLoadCustomers();
@@ -1707,17 +1741,21 @@ function applyBolToForm() {
     document.getElementById('tw').value = patch.tankerWeight;
     if (typeof calcAndUpdate === 'function') calcAndUpdate();
   }
-  if (f.trailerNumber) ndTrailerFromPaper(f.trailerNumber);
-  // Gallons depend on the trailer type, so work them out again now that it is set.
-  if (typeof calcAndUpdate === 'function') calcAndUpdate();
-  if (nts) nts.value = patch.notes;
-  closeBolReview();
-  closeBolScanner();
-  if (typeof saveFormState === 'function') saveFormState();
-  var saved = persistTripFromCurrentForm({ source: 'bol-scan', matchExisting: true });
-  if (!saved.ok) alert('BOL applied, but the trip could not be saved.\n\n' + (saved.error || 'Storage write failed.'));
-  else if (window.NickeyPersist) NickeyPersist.showToast('BOL applied and saved — see Saved Records', false);
-  window.scrollTo(0, 0);
+  // The trip is saved once, after the trailer is settled.
+  function finish() {
+    // Gallons depend on the trailer type, so work them out again now that it is set.
+    if (typeof calcAndUpdate === 'function') calcAndUpdate();
+    if (nts) nts.value = patch.notes;
+    closeBolReview();
+    closeBolScanner();
+    if (typeof saveFormState === 'function') saveFormState();
+    var saved = persistTripFromCurrentForm({ source: 'bol-scan', matchExisting: true });
+    if (!saved.ok) alert('BOL applied, but the trip could not be saved.\n\n' + (saved.error || 'Storage write failed.'));
+    else if (window.NickeyPersist) NickeyPersist.showToast('BOL applied and saved — see Saved Records', false);
+    window.scrollTo(0, 0);
+  }
+  if (f.trailerNumber) ndTrailerFromPaper(f.trailerNumber, finish);
+  else finish();
 }
 
 function setTdy(){document.getElementById("td").value=new Date().toISOString().split("T")[0]}
@@ -2280,7 +2318,7 @@ function sendEmail() {
     if (insp.remarks) body += `\n  REMARKS:\n  ${insp.remarks}\n`;
   });
 
-  body += `\n\nSent from Nickey Dispatch V 10.0`;
+  body += `\n\nSent from Nickey Dispatch V 10.1`;
 
   const subject = `Dispatch Report - ${state.tki || 'Trailer'} - ${date}`;
 
