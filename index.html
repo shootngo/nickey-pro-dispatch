@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no">
-<title>Nickey Professional Dispatch V 10.1</title>
+<title>Nickey Professional Dispatch V 10.2</title>
 <meta name="theme-color" content="#1e3a8a">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="favicon.ico" sizes="48x48">
@@ -164,7 +164,7 @@ body.nd-menu-open{overflow:hidden}
 </head>
 <body>
 <div class="splash-overlay" id="splashOverlay">
-  <div class="splash-title">NICKEY DISPATCH<div class="splash-version">V 10.1</div></div>
+  <div class="splash-title">NICKEY DISPATCH<div class="splash-version">V 10.2</div></div>
   <div class="splash-truck-wrap">
     <img class="splash-truck-img" id="splashTruckImg" alt="">
     <div class="splash-flames"></div>
@@ -173,7 +173,7 @@ body.nd-menu-open{overflow:hidden}
   <div class="splash-loading"><span></span><span></span><span></span></div>
 </div>
 <div class="hdr">
-  <div class="hdr-logo">NICKEY DISPATCH <span style="font-size:16px;color:#ffd700">V 10.1</span></div>
+  <div class="hdr-logo">NICKEY DISPATCH <span style="font-size:16px;color:#ffd700">V 10.2</span></div>
   <div style="display:flex;align-items:center;gap:12px;">
     <div class="driver-badge" id="driverBadge">👤 Loading...</div>
     <div class="hamburger" onclick="toggleMenu()">☰</div>
@@ -1039,8 +1039,14 @@ function renderSavedRecordsBody() {
   h += '<button type="button" onclick="pushSelectedToRosa()" style="flex:1;min-width:170px;padding:12px;background:linear-gradient(135deg,#2a2500,#3a3000);color:#ffd700;border:1px solid #ffd700;border-radius:8px;font-weight:700;font-size:14px;">📤 Push selected to Rosa</button>';
   h += '</div>';
   h += '<div id="srPushStatus" style="display:none;margin-bottom:12px;padding:10px;background:#1a1a1a;border:1px solid #444;border-radius:8px;font-size:13px;color:#aaa;line-height:1.45;"></div>';
-  savedRecords.slice().reverse().forEach(function (r, idx) {
-    var realIdx = savedRecords.length - 1 - idx;
+  // Newest trip date first. Same date: last added first. realIdx is the stored position.
+  savedRecords.map(function (r, i) { return i; }).sort(function (a, b) {
+    var da = String((savedRecords[a] && savedRecords[a].date) || '');
+    var db = String((savedRecords[b] && savedRecords[b].date) || '');
+    if (da !== db) return da < db ? 1 : -1;
+    return b - a;
+  }).forEach(function (realIdx) {
+    var r = savedRecords[realIdx];
     var key = savedRecordKey(r, realIdx);
     var checked = !!savedRecordSelectedIds[key];
     var ft = (r.fuelEntries || []).reduce(function (sum, f) { return sum + (parseFloat(f.amount) || 0); }, 0);
@@ -2318,7 +2324,7 @@ function sendEmail() {
     if (insp.remarks) body += `\n  REMARKS:\n  ${insp.remarks}\n`;
   });
 
-  body += `\n\nSent from Nickey Dispatch V 10.1`;
+  body += `\n\nSent from Nickey Dispatch V 10.2`;
 
   const subject = `Dispatch Report - ${state.tki || 'Trailer'} - ${date}`;
 

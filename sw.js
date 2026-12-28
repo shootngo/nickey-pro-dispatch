@@ -12,7 +12,7 @@
 
 'use strict';
 
-const CACHE_VERSION = 'nickey-v10.1';
+const CACHE_VERSION = 'nickey-v10.2';
 const CACHE_NAME    = 'nickey-shell-' + CACHE_VERSION;
 const FONT_CACHE    = 'nickey-fonts-' + CACHE_VERSION;
 
@@ -62,7 +62,8 @@ const NETWORK_ONLY_ORIGINS = [
 self.addEventListener('install', function(event) {
   event.waitUntil(
     caches.open(CACHE_NAME).then(function(cache) {
-      return cache.addAll(PRECACHE_URLS);
+      // 'reload' skips the browser's own cache, so a new version never stores old files.
+      return cache.addAll(PRECACHE_URLS.map(function(u) { return new Request(u, { cache: 'reload' }); }));
     }).then(function() {
       console.log('[SW] App shell precached:', CACHE_NAME);
     }).catch(function(err) {
