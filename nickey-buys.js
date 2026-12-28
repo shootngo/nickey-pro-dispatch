@@ -104,6 +104,7 @@
       amount: Math.round(amount * 100) / 100, note: el('buyNote').value.trim(), updatedAt: now
     });
     store(list);
+    if (root.NDSync && root.NDSync.renewOnTap) root.NDSync.renewOnTap();
     el('buyAmount').value = '';
     el('buyNote').value = '';
     render();

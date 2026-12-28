@@ -42,6 +42,7 @@
     'nickeyContacts', 'nickeyCustomSDS', 'nickeyRosa.baseline', 'nickeyBuys'
   ];
   const SYNC_KEY_SET = new Set(SYNC_KEYS);
+  const RECORD_KEYS = ['nickeySavedRecords', 'nickeyDeletedRecordIds', 'nickeyBuys'];
 
   // ── STATE ───────────────────────────────────────────────────────────────────
   let tokenClient    = null;
@@ -202,8 +203,23 @@
     if (SYNC_KEY_SET.has(key)){
       try { _rawSet('ndsync_ts_' + key, new Date().toISOString()); } catch (e) {}
       if (isSignedIn && initialPullDone) debouncedPush();
+      if (RECORD_KEYS.indexOf(key) !== -1 && !tokenUsable()) flagUnsent();
     }
   };
+
+  // Trips and buys not yet on Drive. Nothing is lost while they wait: they stay
+  // on the phone and are merged on the next sync.
+  function hasUnsent(){
+    const sent = safeGet('ndsync_lastPushAt');
+    if (!sent) return false;
+    return RECORD_KEYS.some(k => (safeGet('ndsync_ts_' + k) || '') > sent);
+  }
+
+  function flagUnsent(){
+    if (!loginHint()) return;
+    reconnectNeeded = true;
+    showPill('error', '⬆ Not sent yet — tap');
+  }
 
   // ── STYLES ──────────────────────────────────────────────────────────────────
   function injectStyles(){
@@ -567,7 +583,10 @@
         showPill('syncing', 'Setting up sync...', 0);
         return setupAndPull().then(() => pushToDrive());
       } else {
-        return pushToDrive();
+        return pullFromDrive().then(result => {
+          if (result && result.changed > 0) notifyPageOfPull();
+          return pushToDrive();
+        });
       }
     }).catch(err => {
       logError('Post-auth setup failed', err);
@@ -1028,6 +1047,7 @@
         }
         lastError = null;
         _rawSet('ndsync_lastSync', new Date().toISOString());
+        _rawSet('ndsync_lastPushAt', payload.syncedAt);
         showPill('signed-in', '✓ Synced', 3000);
         log('Push complete');
         return result;
@@ -1136,6 +1156,7 @@
       reconnectNeeded = true;
       refreshMenuLabel();
       showPill(null, '🔑 Tap to reconnect');
+      if (hasUnsent()) flagUnsent();
     }
   }
 
@@ -1227,6 +1248,14 @@
     importBackup: persistImport,
 
     openModal, closeModal,
+    // Call straight from a Save tap: Google only hands out a new pass on a tap.
+    renewOnTap(){
+      if (tokenValid() || !loginHint() || !navigator.onLine || silentRefreshPending) return false;
+      if (!ensureTokenClient()) return false;
+      lastError = null;
+      return requestToken({ silent: true });
+    },
+    hasUnsent,
     isSignedIn: () => !!(isSignedIn && tokenUsable()),
     isReady:    () => !!(isSignedIn && initialPullDone && tokenUsable()),
     getEmail:   () => userEmail,
@@ -1300,6 +1329,7 @@
       reconnectNeeded = true;
       refreshMenuLabel();
       showPill(null, '🔑 Tap to reconnect');
+      if (hasUnsent()) flagUnsent();
       loadGIS().then(() => { ensureTokenClient(); }).catch(() => {});
 
     } else {

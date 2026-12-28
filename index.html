@@ -890,7 +890,11 @@ function persistTripFromCurrentForm(opts){
     matchIndex: (editingRecordIdx !== -1) ? editingRecordIdx : undefined,
     matchExisting: !!opts.matchExisting
   });
-  if (result.ok) savedRecords = result.records;
+  if (result.ok) {
+    savedRecords = result.records;
+    // Renew the Drive pass on this tap so the trip is sent now, not later.
+    result.sending = !!(window.NDSync && NDSync.renewOnTap && NDSync.renewOnTap());
+  }
   return result;
 }
 function saveRecord(){
@@ -901,15 +905,19 @@ function saveRecord(){
     alert("Could not save record.\n\n" + (result.error || "Storage write failed."));
     return;
   }
+  // A pop-up box would get in the way of Google's sign-in window, so use a toast then.
+  const tell = (result.sending && window.NickeyPersist)
+    ? function (m) { NickeyPersist.showToast(m + ' Sending to Drive', false); }
+    : function (m) { alert(m); };
   if (wasEdit) {
-    alert("Record updated!");
+    tell("Record updated!");
     editingRecordIdx = -1;
     document.getElementById("editBanner").classList.remove("active");
     clearAllFormFields();
     setTdy();
     return;
   }
-  alert("Record saved!");
+  tell("Record saved!");
 }
 var savedRecordSelectedIds = {};
 function savedRecordKey(r, idx) {
