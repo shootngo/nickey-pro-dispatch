@@ -107,12 +107,12 @@
 
   // ── Customers ─────────────────────────────────────────────────────────────
   var ND_DEFAULT_CUSTOMERS = [
-    {name:"Cytec Mount Joy Tennessee",           limit:0,    pay:800,     address:""},
+    {name:"Cytec Mount Joy Tennessee",           limit:5300, pay:800,     address:""},
     {name:"Foster Farms Farmerville Louisiana",  limit:5100, pay:1220,    address:""},
     {name:"Harrison Produce Bethlehem Georgia",  limit:5400, pay:1807.20, address:""},
-    {name:"Hydrox Elgin Illinois",               limit:0,    pay:2256,    address:""},
+    {name:"Hydrox Elgin Illinois",               limit:9500, pay:2256,    address:""},
     {name:"Lincoln Premium Produce Fremont Nebraska", limit:7400, pay:3068, address:""},
-    {name:"Maxson",                              limit:0,    pay:388.80,  address:""},
+    {name:"Maxson",                              limit:5400, pay:388.80,  address:""},
     {name:"Moore Jack Jasper Alabama",           limit:5400, pay:848.80,  address:""},
     {name:"Mountaire Lumber Bridge",             limit:5600, pay:3116.80, address:""},
     {name:"Mountaire Siler City",                limit:5400, pay:2876.80,    address:""},
@@ -126,19 +126,19 @@
     {name:"WSC",                                 limit:0,    pay:200,     address:""},
     // V 9.9: every other place run so far.
     {name:"Clarksville Tennessee Wastewater",    limit:0,    pay:960,       address:""},
-    {name:"House of Raeford Arcadia Louisiana",  limit:0,    pay:1317.60,       address:""},
+    {name:"House of Raeford Arcadia Louisiana",  limit:5000, pay:1317.60,       address:""},
     {name:"Mitsubishi Chemical Memphis Tennessee", limit:0,  pay:260,       address:""},
-    {name:"Mount Holly New Jersey Wastewater",   limit:0,    pay:4508,       address:""},
-    {name:"Peco Bay Springs Mississippi",        limit:0,    pay:1120,       address:""},
-    {name:"Peco Food's Pocahontas AR",           limit:0,    pay:552,       address:""},
-    {name:"Perdue Dillon SC",                    limit:0,    pay:3260,       address:""},
-    {name:"Perdue Food's Lewiston North Carolina", limit:0,  pay:3480,       address:""},
+    {name:"Mount Holly New Jersey Wastewater",   limit:5500, pay:4508,       address:""},
+    {name:"Peco Bay Springs Mississippi",        limit:5000, pay:1120,       address:""},
+    {name:"Peco Food's Pocahontas AR",           limit:5300, pay:552,       address:""},
+    {name:"Perdue Dillon SC",                    limit:5500, pay:3260,       address:""},
+    {name:"Perdue Food's Lewiston North Carolina", limit:5300, pay:3480,       address:""},
     {name:"Perdue Perry Georgia",                limit:0,    pay:2240,       address:""},
-    {name:"Pilgrim's Pride Nacogdoches Texas",   limit:0,    pay:1817.60,       address:""},
-    {name:"pilgrims Lufkin Texas",               limit:0,    pay:1868.80,       address:""},
+    {name:"Pilgrim's Pride Nacogdoches Texas",   limit:5600, pay:1817.60,       address:""},
+    {name:"pilgrims Lufkin Texas",               limit:5300, pay:1868.80,       address:""},
     {name:"polychemie",                          limit:0,    pay:1360,       address:""},
-    {name:"Purdue Cromwell Ky",                  limit:0,    pay:1264,       address:""},
-    {name:"Tyson Dardanelle Arkansas",           limit:0,    pay:885.60,       address:""}
+    {name:"Purdue Cromwell Ky",                  limit:1680, pay:1264,       address:""},
+    {name:"Tyson Dardanelle Arkansas",           limit:4500, pay:885.60,       address:""}
   ];
 
   /* Adds any built-in place the saved list is missing (matched by name, any case),
@@ -147,6 +147,13 @@
     var out = (list || []).filter(function(c) { return c && c.name; });
     var have = {};
     out.forEach(function(c) { have[String(c.name).trim().toLowerCase()] = true; });
+    /* V 11.0: a blank tank limit takes the built-in one. A saved number is never replaced,
+       and a limit the driver blanked on purpose (limitCleared) stays blank. */
+    out.forEach(function(c) {
+      var name = String(c.name).trim().toLowerCase();
+      var built = ND_DEFAULT_CUSTOMERS.filter(function(d) { return d.name.toLowerCase() === name; })[0];
+      if (built && built.limit && !(Number(c.limit) > 0) && !c.limitCleared) c.limit = built.limit;
+    });
     ND_DEFAULT_CUSTOMERS.forEach(function(c) {
       if (!have[c.name.toLowerCase()]) out.push(Object.assign({}, c, { pay: ndPayAt(c.pay, w.ndPayPercent()) }));
     });
@@ -410,7 +417,7 @@
   };
 
   // ── App version / service worker updates ──────────────────────────────────
-  w.ND_APP_VERSION = 'V 10.9';
+  w.ND_APP_VERSION = 'V 11.0';
   w.ND_SW_CHECK_SETTLE_MS = 500;
   w.ND_SW_RELOAD_MS = 1800;
 

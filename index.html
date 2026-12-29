@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no">
-<title>Nickey Professional Dispatch V 10.9</title>
+<title>Nickey Professional Dispatch V 11.0</title>
 <meta name="theme-color" content="#1e3a8a">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="favicon.ico" sizes="48x48">
@@ -179,7 +179,7 @@ body.nd-menu-open{overflow:hidden}
 </head>
 <body>
 <div class="splash-overlay" id="splashOverlay">
-  <div class="splash-title">NICKEY DISPATCH<div class="splash-version">V 10.9</div></div>
+  <div class="splash-title">NICKEY DISPATCH<div class="splash-version">V 11.0</div></div>
   <div class="splash-truck-wrap">
     <img class="splash-truck-img" id="splashTruckImg" alt="">
     <div class="splash-flames"></div>
@@ -188,7 +188,7 @@ body.nd-menu-open{overflow:hidden}
   <div class="splash-loading"><span></span><span></span><span></span></div>
 </div>
 <div class="hdr">
-  <div class="hdr-logo">NICKEY DISPATCH <span style="font-size:16px;color:#ffd700">V 10.9</span></div>
+  <div class="hdr-logo">NICKEY DISPATCH <span style="font-size:16px;color:#ffd700">V 11.0</span></div>
   <div style="display:flex;align-items:center;gap:12px;">
     <div class="driver-badge" id="driverBadge">👤 Loading...</div>
     <div class="hamburger" onclick="toggleMenu()">☰</div>
@@ -315,7 +315,7 @@ body.nd-menu-open{overflow:hidden}
     <div class="sh"><div class="st">Notes</div></div>
     <div class="sb">
       <textarea id="nts" rows="5" placeholder="Per-trip note" style="width:100%;padding:15px;font-size:17px;background:#2a2a2a;color:#eee;border:1.8px solid #555;border-radius:8px"></textarea>
-      <!-- V 10.9: Push to Rosa button hidden; code and records stay. -->
+      <!-- V 11.0: Push to Rosa button hidden; code and records stay. -->
     </div>
   </div>
   <div class="sec" id="sdsSection">
@@ -2032,6 +2032,7 @@ function updateCustomerField(index, field, value) {
   } else {
     customers[index][field] = value;
   }
+  if (field === "limit") customers[index].limitCleared = !(customers[index].limit > 0);
   customers[index].updatedAt = new Date().toISOString();
   ndSaveCustomers(customers);
   populateCustomerDropdown();
@@ -2385,7 +2386,7 @@ function sendEmail() {
     if (insp.remarks) body += `\n  REMARKS:\n  ${insp.remarks}\n`;
   });
 
-  body += `\n\nSent from Nickey Dispatch V 10.9`;
+  body += `\n\nSent from Nickey Dispatch V 11.0`;
 
   const subject = `Dispatch Report - ${state.tki || 'Trailer'} - ${date}`;
 
