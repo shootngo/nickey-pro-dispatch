@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no">
-<title>Nickey Professional Dispatch V 10.5</title>
+<title>Nickey Professional Dispatch V 10.6</title>
 <meta name="theme-color" content="#1e3a8a">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="favicon.ico" sizes="48x48">
@@ -179,7 +179,7 @@ body.nd-menu-open{overflow:hidden}
 </head>
 <body>
 <div class="splash-overlay" id="splashOverlay">
-  <div class="splash-title">NICKEY DISPATCH<div class="splash-version">V 10.5</div></div>
+  <div class="splash-title">NICKEY DISPATCH<div class="splash-version">V 10.6</div></div>
   <div class="splash-truck-wrap">
     <img class="splash-truck-img" id="splashTruckImg" alt="">
     <div class="splash-flames"></div>
@@ -188,7 +188,7 @@ body.nd-menu-open{overflow:hidden}
   <div class="splash-loading"><span></span><span></span><span></span></div>
 </div>
 <div class="hdr">
-  <div class="hdr-logo">NICKEY DISPATCH <span style="font-size:16px;color:#ffd700">V 10.5</span></div>
+  <div class="hdr-logo">NICKEY DISPATCH <span style="font-size:16px;color:#ffd700">V 10.6</span></div>
   <div style="display:flex;align-items:center;gap:12px;">
     <div class="driver-badge" id="driverBadge">👤 Loading...</div>
     <div class="hamburger" onclick="toggleMenu()">☰</div>
@@ -377,10 +377,26 @@ body.nd-menu-open{overflow:hidden}
     <a href="inspection.html" class="menu-item">🚛 Trailer Inspection</a>
     <a href="site-observation.html" class="menu-item">📋 Site Observation Checklist</a>
     <div class="menu-item" onclick="openRoadsideEmergencies()">🚨 Roadside Emergencies</div>
+    <div class="menu-item" onclick="toggleMenu();ndOpenPayPercent()">💵 My Pay Percent</div>
     <div class="menu-item" onclick="openSettings()">⚙️ Settings</div>
     <div class="menu-item" onclick="ndCheckForUpdate()">🔄 Check for update</div>
     <div class="menu-item" onclick="changeDriverName()">👤 Change Driver Name</div>
     <div class="menu-item" onclick="clearForm()" style="color:#ff8888;">🗑️ Clear Form</div>
+  </div>
+</div>
+
+<!-- PAY PERCENT MODAL -->
+<div class="emerg-overlay" id="payPctOverlay">
+  <div class="emerg-modal" style="border-color:#ffd700;max-width:520px;">
+    <div class="emerg-header" style="background:#1e3a8a;">
+      <div class="emerg-title">💵 MY PAY PERCENT</div>
+      <div class="emerg-close" onclick="ndClosePayPercent()">✕</div>
+    </div>
+    <div style="padding:20px 18px;">
+      <div class="fld"><label for="payPctInput">What percent of the load do you get?</label><input type="number" id="payPctInput" min="1" max="100" step="0.5" inputmode="decimal" style="font-size:28px"></div>
+      <div style="font-size:14px;color:#aaa;margin-bottom:14px;">Your pay is figured from this. It stays on this phone, and you can change it in the menu.</div>
+      <button type="button" class="site-toggle" style="margin:0" onclick="ndSavePayPercent()">SAVE</button>
+    </div>
   </div>
 </div>
 
@@ -1369,6 +1385,21 @@ function renderCustomSDSCards(){
     grid.appendChild(card);
   });
 }
+function ndOpenPayPercent(){document.getElementById("payPctInput").value=ndPayPercent()||"";document.getElementById("payPctOverlay").style.display="flex"}
+function ndClosePayPercent(){document.getElementById("payPctOverlay").style.display="none"}
+function ndSavePayPercent(){
+  const name = document.getElementById("customerSelect").value;
+  const before = customers.find(x => x.name === name);
+  const oldPay = before ? Number(before.pay) || 0 : 0;
+  if (!ndSetPayPercent(document.getElementById("payPctInput").value)) { alert("Enter a number from 1 to 100."); return; }
+  customers = ndLoadCustomers();
+  populateCustomerDropdown();
+  const now = customers.find(x => x.name === name);
+  const box = document.getElementById("bpay");
+  /* A trip opened from Saved Records keeps the pay it was saved with. */
+  if (now && editingRecordIdx < 0 && (Number(box.value) || 0) === oldPay) { box.value = now.pay || ""; refreshPayCompare(); saveFormState(); }
+  ndClosePayPercent();
+}
 function changeDriverName(){const name=prompt("Enter driver name:",currentDriver);if(name&&name.trim()){currentDriver=name.trim();localStorage.setItem("currentDriver",currentDriver);document.getElementById("driverBadge").textContent="👤 "+currentDriver;toggleMenu()}}
 function addNewCustomer(){const name=prompt("Enter customer name:");if(name&&name.trim()){const pay=prompt("Enter base pay:","0.00");const limit=prompt("Enter high limit (gallons):","0");customers.push({name:name.trim(),limit:parseFloat(limit)||0,pay:parseFloat(pay)||0,address:""});populateCustomerDropdown();var ok=ndSaveCustomers(customers);renderCustomerList();if(ok===false){alert("Could not save customer. Storage may be full — free space and try again.");return}alert("Customer added!")}}
 /* V 9.7: a name read off paperwork that is not in the list yet gets saved as a new
@@ -2346,7 +2377,7 @@ function sendEmail() {
     if (insp.remarks) body += `\n  REMARKS:\n  ${insp.remarks}\n`;
   });
 
-  body += `\n\nSent from Nickey Dispatch V 10.5`;
+  body += `\n\nSent from Nickey Dispatch V 10.6`;
 
   const subject = `Dispatch Report - ${state.tki || 'Trailer'} - ${date}`;
 
@@ -2399,6 +2430,7 @@ function ndShowInstallBtn() {
 
 // Final setup
 setupDriverName();
+if (!ndPayPercent()) ndOpenPayPercent();
 populateCustomerDropdown();
 populateTrailerDropdown();
 try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}

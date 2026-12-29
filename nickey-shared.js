@@ -57,6 +57,53 @@
     localStorage.setItem('currentDriver', (name || '').trim());
   };
 
+  // ── Pay percent ───────────────────────────────────────────────────────────
+  // The built-in rates are at ND_RATE_PERCENT. Each driver's own percent stays on
+  // their phone. A phone that already used the app keeps the built-in rates; a new
+  // one is asked, and shows no built-in pay until then.
+  var ND_PCT_KEY = 'ndPayPercent';
+  var ND_RATE_PERCENT = 80;
+  (function () {
+    try {
+      if (localStorage.getItem(ND_PCT_KEY) !== null) return;
+      var used = ['currentDriver', 'nickeyCustomers', 'nickeySavedRecords', 'nickeyDispatchFormState']
+        .some(function (k) { return localStorage.getItem(k) !== null; });
+      localStorage.setItem(ND_PCT_KEY, used ? String(ND_RATE_PERCENT) : 'ask');
+    } catch (e) {}
+  })();
+
+  w.ndPayPercent = function() {
+    var n = parseFloat(localStorage.getItem(ND_PCT_KEY));
+    return n > 0 && n <= 100 ? n : 0;
+  };
+
+  function ndPayAt(base, percent) {
+    return percent ? Math.round(base * percent / ND_RATE_PERCENT * 100) / 100 : 0;
+  }
+
+  /* Refigures built-in places. A pay the driver typed, or one from a pay sheet, stays.
+     Saved trips are never touched. */
+  w.ndSetPayPercent = function(value) {
+    var percent = Number(value);
+    if (!(percent > 0 && percent <= 100)) return false;
+    var old = w.ndPayPercent();
+    var list = w.ndLoadCustomers();
+    var changed = false;
+    list.forEach(function(c) {
+      var name = String(c.name).trim().toLowerCase();
+      var built = ND_DEFAULT_CUSTOMERS.filter(function(d) { return d.name.toLowerCase() === name; })[0];
+      if (!built || !built.pay || (Number(c.pay) || 0) !== ndPayAt(built.pay, old)) return;
+      var next = ndPayAt(built.pay, percent);
+      if (next === (Number(c.pay) || 0)) return;
+      c.pay = next;
+      c.updatedAt = new Date().toISOString();
+      changed = true;
+    });
+    localStorage.setItem(ND_PCT_KEY, String(percent));
+    if (changed) w.ndSaveCustomers(list);
+    return true;
+  };
+
   // ── Customers ─────────────────────────────────────────────────────────────
   var ND_DEFAULT_CUSTOMERS = [
     {name:"Cytec Mount Joy Tennessee",           limit:0,    pay:800,     address:""},
@@ -100,7 +147,7 @@
     var have = {};
     out.forEach(function(c) { have[String(c.name).trim().toLowerCase()] = true; });
     ND_DEFAULT_CUSTOMERS.forEach(function(c) {
-      if (!have[c.name.toLowerCase()]) out.push(Object.assign({}, c));
+      if (!have[c.name.toLowerCase()]) out.push(Object.assign({}, c, { pay: ndPayAt(c.pay, w.ndPayPercent()) }));
     });
     return out.sort(function(a, b) {
       return String(a.name).localeCompare(String(b.name), 'en', { sensitivity: 'base' });
@@ -329,7 +376,7 @@
   };
 
   // ── App version / service worker updates ──────────────────────────────────
-  w.ND_APP_VERSION = 'V 10.5';
+  w.ND_APP_VERSION = 'V 10.6';
   w.ND_SW_CHECK_SETTLE_MS = 500;
   w.ND_SW_RELOAD_MS = 1800;
 
