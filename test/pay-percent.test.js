@@ -32,18 +32,20 @@ describe('pay percent', () => {
     assert.equal(store.get('nickeyCustomers'), saved);
   });
 
-  it('shows no built-in pay on a new phone until the driver answers, then theirs', () => {
+  it('starts a new phone at 73 percent without asking', () => {
     const { window, store, pay } = load();
-    assert.equal(window.ndPayPercent(), 0);
-    assert.ok(window.ndLoadCustomers().every((c) => c.pay === 0));
-    assert.equal(store.get('ndPayPercent'), 'ask');
-    assert.equal(window.ndSetPayPercent('73'), true);
+    assert.equal(window.ndPayPercent(), 73);
+    assert.equal(store.get('ndPayPercent'), '73');
     assert.equal(pay('Mountaire Siler City'), 3650);
+    assert.equal(store.has('nickeyCustomers'), false);
+    assert.doesNotMatch(read('index.html'), /if \(!ndPayPercent\(\)\) ndOpenPayPercent/);
   });
 
-  it('still asks if the driver closed the question and came back', () => {
-    const { window } = load({ ndPayPercent: 'ask', currentDriver: 'New Driver' });
-    assert.equal(window.ndPayPercent(), 0);
+  it('gives 73 percent to a new phone that left the old question unanswered', () => {
+    const saved = JSON.stringify([{ name: 'Mountaire Siler City', limit: 5400, pay: 0 }]);
+    const { window, pay } = load({ ndPayPercent: 'ask', currentDriver: 'New Driver', nickeyCustomers: saved });
+    assert.equal(window.ndPayPercent(), 73);
+    assert.equal(pay('Mountaire Siler City'), 3650);
   });
 
   it('refigures built-in pay on a change and keeps a typed one', () => {

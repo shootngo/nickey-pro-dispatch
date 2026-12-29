@@ -60,15 +60,16 @@
   // ── Pay percent ───────────────────────────────────────────────────────────
   // The built-in rates are at ND_RATE_PERCENT. Each driver's own percent stays on
   // their phone. A phone that already used the app keeps the built-in rates; a new
-  // one is asked, and shows no built-in pay until then.
+  // one starts at ND_NEW_PERCENT and can change it in the menu.
   var ND_PCT_KEY = 'ndPayPercent';
   var ND_RATE_PERCENT = 80;
+  var ND_NEW_PERCENT = 73;
   (function () {
     try {
       if (localStorage.getItem(ND_PCT_KEY) !== null) return;
       var used = ['currentDriver', 'nickeyCustomers', 'nickeySavedRecords', 'nickeyDispatchFormState']
         .some(function (k) { return localStorage.getItem(k) !== null; });
-      localStorage.setItem(ND_PCT_KEY, used ? String(ND_RATE_PERCENT) : 'ask');
+      localStorage.setItem(ND_PCT_KEY, String(used ? ND_RATE_PERCENT : ND_NEW_PERCENT));
     } catch (e) {}
   })();
 
@@ -161,6 +162,15 @@
   w.ndSaveCustomers = function(arr) {
     return persistMasterWrite('nickeyCustomers', arr);
   };
+
+  /* V 10.6 and 10.7 asked a new phone instead; one that never answered starts
+     like any other new phone. */
+  try {
+    if (localStorage.getItem(ND_PCT_KEY) === 'ask') {
+      if (localStorage.getItem('nickeyCustomers') === null) localStorage.setItem(ND_PCT_KEY, String(ND_NEW_PERCENT));
+      else w.ndSetPayPercent(ND_NEW_PERCENT);
+    }
+  } catch (e) {}
 
   // ── Trailers ──────────────────────────────────────────────────────────────
   var ND_DEFAULT_TRAILERS = [
@@ -376,7 +386,7 @@
   };
 
   // ── App version / service worker updates ──────────────────────────────────
-  w.ND_APP_VERSION = 'V 10.7';
+  w.ND_APP_VERSION = 'V 10.8';
   w.ND_SW_CHECK_SETTLE_MS = 500;
   w.ND_SW_RELOAD_MS = 1800;
 
