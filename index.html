@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no">
-<title>Nickey Professional Dispatch V 10.8</title>
+<title>Nickey Professional Dispatch V 10.9</title>
 <meta name="theme-color" content="#1e3a8a">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="favicon.ico" sizes="48x48">
@@ -179,7 +179,7 @@ body.nd-menu-open{overflow:hidden}
 </head>
 <body>
 <div class="splash-overlay" id="splashOverlay">
-  <div class="splash-title">NICKEY DISPATCH<div class="splash-version">V 10.8</div></div>
+  <div class="splash-title">NICKEY DISPATCH<div class="splash-version">V 10.9</div></div>
   <div class="splash-truck-wrap">
     <img class="splash-truck-img" id="splashTruckImg" alt="">
     <div class="splash-flames"></div>
@@ -188,7 +188,7 @@ body.nd-menu-open{overflow:hidden}
   <div class="splash-loading"><span></span><span></span><span></span></div>
 </div>
 <div class="hdr">
-  <div class="hdr-logo">NICKEY DISPATCH <span style="font-size:16px;color:#ffd700">V 10.8</span></div>
+  <div class="hdr-logo">NICKEY DISPATCH <span style="font-size:16px;color:#ffd700">V 10.9</span></div>
   <div style="display:flex;align-items:center;gap:12px;">
     <div class="driver-badge" id="driverBadge">👤 Loading...</div>
     <div class="hamburger" onclick="toggleMenu()">☰</div>
@@ -231,7 +231,7 @@ body.nd-menu-open{overflow:hidden}
       <div id="siteCard" class="site-card" style="display:none" aria-live="polite"></div>
       <div class="fld"><label>Base Pay</label><input type="number" id="bpay" step="0.01" placeholder="0.00" style="font-size:18px">
       </div>
-      <div class="fld"><label>Customer High Limit (gallons)</label><input type="number" id="thl" placeholder="5400" style="font-size:18px" oninput="updateWarning()"></div>
+      <div class="fld"><label>Customer High Limit (gallons)</label><input type="number" id="thl" placeholder="5400" style="font-size:18px" oninput="updateWarning()" onchange="ndKeepLimit()"></div>
       <div class="fld"><label>Tanker / Trailer Number</label><select id="tki" class="trailer-select" onfocus="this.dataset.prev=this.value" onchange="ndTrailerChosen(this)"><option value="">— Select Trailer —</option></select></div>
       <div class="fld" style="margin-top:10px;">
         <label>Odometer</label>
@@ -314,9 +314,8 @@ body.nd-menu-open{overflow:hidden}
   <div class="sec">
     <div class="sh"><div class="st">Notes</div></div>
     <div class="sb">
-      <textarea id="nts" rows="5" placeholder="Per-trip note — included when you Push to Rosa…" style="width:100%;padding:15px;font-size:17px;background:#2a2a2a;color:#eee;border:1.8px solid #555;border-radius:8px"></textarea>
-      <p style="font-size:12px;color:#888;margin-top:8px;line-height:1.4;">This note is sent to Rosa as Frank’s trip note. Email to Daniel also pushes the trip.</p>
-      <button type="button" class="action-btn gold" onclick="pushToRosaManual()" style="margin-top:8px;margin-bottom:0;">📤 Push to Rosa</button>
+      <textarea id="nts" rows="5" placeholder="Per-trip note" style="width:100%;padding:15px;font-size:17px;background:#2a2a2a;color:#eee;border:1.8px solid #555;border-radius:8px"></textarea>
+      <!-- V 10.9: Push to Rosa button hidden; code and records stay. -->
     </div>
   </div>
   <div class="sec" id="sdsSection">
@@ -526,7 +525,7 @@ body.nd-menu-open{overflow:hidden}
       <button onclick="switchSettingsTab(2)" id="tab2" style="padding:10px;font-size:13px;background:#333;color:#ddd;border:none;border-radius:6px;font-weight:700;">Contacts</button>
       <button onclick="switchSettingsTab(3)" id="tab3" style="padding:10px;font-size:13px;background:#333;color:#ddd;border:none;border-radius:6px;font-weight:700;">Chemicals</button>
       <button onclick="switchSettingsTab(4)" id="tab4" style="padding:10px;font-size:13px;background:#333;color:#ddd;border:none;border-radius:6px;font-weight:700;">Bot</button>
-      <button onclick="switchSettingsTab(5)" id="tab5" style="padding:10px;font-size:13px;background:#333;color:#ddd;border:none;border-radius:6px;font-weight:700;">Rosa</button>
+      <button onclick="switchSettingsTab(5)" id="tab5" hidden style="display:none;padding:10px;font-size:13px;background:#333;color:#ddd;border:none;border-radius:6px;font-weight:700;">Rosa</button>
     </div>
     <div id="settingsCustomers" style="padding:14px 14px 0;"><div id="customerList" style="max-height:300px;overflow-y:auto;"></div><button onclick="addNewCustomer()" style="width:100%;margin-top:14px;padding:14px;background:#2a2500;color:#ffd700;border:1px solid #ffd700;border-radius:8px;font-weight:700;">+ Add New Customer</button><button onclick="ndUpdateRates()" style="width:100%;margin-top:10px;padding:14px;background:#1a3a1a;color:#a5d6a7;border:1px solid #4caf50;border-radius:8px;font-weight:700;">⬇ Update pay rates from Drive</button></div>
     <div id="settingsTrailers" style="display:none;padding:14px 14px 0;"><div id="trailerList" style="max-height:300px;overflow-y:auto;"></div><button onclick="addNewTrailer()" style="width:100%;margin-top:14px;padding:14px;background:#2a2500;color:#ffd700;border:1px solid #ffd700;border-radius:8px;font-weight:700;">+ Add New Trailer</button></div>
@@ -1071,7 +1070,6 @@ function renderSavedRecordsBody() {
   h += '<div class="sr-toolbar">';
   h += '<label style="display:flex;align-items:center;gap:8px;font-size:14px;color:#ccc;flex:1;min-width:140px;">';
   h += '<input type="checkbox" class="sr-check" id="srSelectAll"' + (allChecked ? ' checked' : '') + ' onclick="toggleSelectAllSavedRecords(this.checked)"> Select all</label>';
-  h += '<button type="button" onclick="pushSelectedToRosa()" style="flex:1;min-width:170px;padding:12px;background:linear-gradient(135deg,#2a2500,#3a3000);color:#ffd700;border:1px solid #ffd700;border-radius:8px;font-weight:700;font-size:14px;">📤 Push selected to Rosa</button>';
   h += '</div>';
   h += '<div id="srPushStatus" style="display:none;margin-bottom:12px;padding:10px;background:#1a1a1a;border:1px solid #444;border-radius:8px;font-size:13px;color:#aaa;line-height:1.45;"></div>';
   // Newest trip date first. Same date: last added first. realIdx is the stored position.
@@ -1093,7 +1091,6 @@ function renderSavedRecordsBody() {
     h += '<div style="font-size:13px;color:#4caf50;margin-top:4px;">Base Pay: $' + (r.basePay || 0).toFixed(2);
     if (ft > 0) h += ' • Fuel: $' + ft.toFixed(2);
     if (r.miles > 0) h += ' • ' + r.miles + ' mi';
-    if (r.rosaPushedAt) h += ' • Rosa';
     h += '</div>';
     h += savedRecordBaselineHtml(r);
     h += '</div>';
@@ -2018,6 +2015,17 @@ function ndUsePay(index, field) {
   renderCustomerList();
 }
 
+/* A new tank: a limit typed on the trip form is kept for that customer once the driver says so. */
+function ndKeepLimit() {
+  if (editingRecordIdx !== -1) return;
+  const name = document.getElementById("customerSelect").value;
+  const index = customers.findIndex(x => x.name === name);
+  const value = parseFloat(document.getElementById("thl").value);
+  if (index < 0 || !(value > 0) || value === (Number(customers[index].limit) || 0)) return;
+  if (!confirm("Save " + value + " gallons as the high limit for " + name + " from now on?\n\nCancel uses it for this trip only.")) return;
+  updateCustomerField(index, "limit", value);
+}
+
 function updateCustomerField(index, field, value) {
   if (field === "pay" || field === "limit") {
     customers[index][field] = parseFloat(value) || 0;
@@ -2377,7 +2385,7 @@ function sendEmail() {
     if (insp.remarks) body += `\n  REMARKS:\n  ${insp.remarks}\n`;
   });
 
-  body += `\n\nSent from Nickey Dispatch V 10.8`;
+  body += `\n\nSent from Nickey Dispatch V 10.9`;
 
   const subject = `Dispatch Report - ${state.tki || 'Trailer'} - ${date}`;
 

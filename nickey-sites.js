@@ -143,6 +143,7 @@
     },
     {
       match: [/pecola|pocola/i],
+      noTank: true,
       address: '900 Highway 112 North, Pocola, OK 74902',
       note: 'Evonik warehouse.',
       steps: [
@@ -243,6 +244,7 @@
     },
     {
       match: [/polychemie/i],
+      noTank: true,
       address: 'Road D, Port Bienville Industrial Park, Pearlington, MS 39572',
       note: 'This is a dry van dock, not a tank. Okay to park overnight.',
       heading: '🚪 FINDING THE DOCK',
@@ -428,9 +430,10 @@
     if (name !== shownName) { shownName = name; open = false; }
     var site = w.ndSiteFor(name);
     var saved = '';
+    var limit = 0;
     var list = typeof w.ndLoadCustomers === 'function' ? w.ndLoadCustomers() : [];
     for (var i = 0; i < list.length; i++) {
-      if (list[i].name === name) { saved = String(list[i].address || '').trim(); break; }
+      if (list[i].name === name) { saved = String(list[i].address || '').trim(); limit = Number(list[i].limit) || 0; break; }
     }
     var address = saved || (site && site.address) || '';
     if (!name || (!address && !site)) {
@@ -455,6 +458,9 @@
       box.appendChild(row);
     }
     if (site && site.note) box.appendChild(node('div', 'site-note', site.note));
+    // The number the driver's own app holds, so a changed limit shows here too.
+    if (limit > 0 && limit < 100000) box.appendChild(node('div', 'site-note', '🛢️ Tank high limit saved in this app: ' + limit.toLocaleString('en-US') + ' gallons. New tank? Change it in Settings, Customers.'));
+    else if (!(site && site.noTank)) box.appendChild(node('div', 'site-note', '🛢️ No tank high limit saved for this place. Check the tank before you fill.'));
     if (site && site.steps) {
       box.appendChild(node('div', 'site-label site-label-gap', site.heading || '🛢️ FINDING THE TANK'));
       var ol = node('ol', 'site-steps');

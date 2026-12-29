@@ -115,30 +115,30 @@
     {name:"Maxson",                              limit:0,    pay:388.80,  address:""},
     {name:"Moore Jack Jasper Alabama",           limit:5400, pay:848.80,  address:""},
     {name:"Mountaire Lumber Bridge",             limit:5600, pay:3116.80, address:""},
-    {name:"Mountaire Siler City",                limit:5400, pay:4000,    address:""},
+    {name:"Mountaire Siler City",                limit:5400, pay:2876.80,    address:""},
     {name:"Pecola",                              limit:0,    pay:1264.80, address:""},
     {name:"Pilgrim's Pride De Queen Arkansas",   limit:5100, pay:1175.20, address:""},
-    {name:"P.L. Developments Piedmont South Carolina", limit:9500, pay:2256, address:""},
+    {name:"P.L. Developments Piedmont South Carolina", limit:9500, pay:2052, address:""},
     {name:"Purdue Pocahontas Arkansas",          limit:5300, pay:552,     address:""},
     {name:"V.I.J.O.N. Smyrna Tennessee",         limit:5000, pay:948,     address:""},
     {name:"Washburn Tunnel Wastewater Facility Pasadena Texas", limit:5500, pay:2403.20, address:""},
     {name:"Wolf River",                          limit:0,    pay:352,     address:""},
     {name:"WSC",                                 limit:0,    pay:200,     address:""},
-    // V 9.9: every other place run so far. No pay here; rates come from the driver's own Drive.
-    {name:"Clarksville Tennessee Wastewater",    limit:0,    pay:0,       address:""},
-    {name:"House of Raeford Arcadia Louisiana",  limit:0,    pay:0,       address:""},
-    {name:"Mitsubishi Chemical Memphis Tennessee", limit:0,  pay:0,       address:""},
-    {name:"Mount Holly New Jersey Wastewater",   limit:0,    pay:0,       address:""},
-    {name:"Peco Bay Springs Mississippi",        limit:0,    pay:0,       address:""},
-    {name:"Peco Food's Pocahontas AR",           limit:0,    pay:0,       address:""},
-    {name:"Perdue Dillon SC",                    limit:0,    pay:0,       address:""},
-    {name:"Perdue Food's Lewiston North Carolina", limit:0,  pay:0,       address:""},
-    {name:"Perdue Perry Georgia",                limit:0,    pay:0,       address:""},
-    {name:"Pilgrim's Pride Nacogdoches Texas",   limit:0,    pay:0,       address:""},
-    {name:"pilgrims Lufkin Texas",               limit:0,    pay:0,       address:""},
-    {name:"polychemie",                          limit:0,    pay:0,       address:""},
-    {name:"Purdue Cromwell Ky",                  limit:0,    pay:0,       address:""},
-    {name:"Tyson Dardanelle Arkansas",           limit:0,    pay:0,       address:""}
+    // V 9.9: every other place run so far.
+    {name:"Clarksville Tennessee Wastewater",    limit:0,    pay:960,       address:""},
+    {name:"House of Raeford Arcadia Louisiana",  limit:0,    pay:1317.60,       address:""},
+    {name:"Mitsubishi Chemical Memphis Tennessee", limit:0,  pay:260,       address:""},
+    {name:"Mount Holly New Jersey Wastewater",   limit:0,    pay:4508,       address:""},
+    {name:"Peco Bay Springs Mississippi",        limit:0,    pay:1120,       address:""},
+    {name:"Peco Food's Pocahontas AR",           limit:0,    pay:552,       address:""},
+    {name:"Perdue Dillon SC",                    limit:0,    pay:3260,       address:""},
+    {name:"Perdue Food's Lewiston North Carolina", limit:0,  pay:3480,       address:""},
+    {name:"Perdue Perry Georgia",                limit:0,    pay:2240,       address:""},
+    {name:"Pilgrim's Pride Nacogdoches Texas",   limit:0,    pay:1817.60,       address:""},
+    {name:"pilgrims Lufkin Texas",               limit:0,    pay:1868.80,       address:""},
+    {name:"polychemie",                          limit:0,    pay:1360,       address:""},
+    {name:"Purdue Cromwell Ky",                  limit:0,    pay:1264,       address:""},
+    {name:"Tyson Dardanelle Arkansas",           limit:0,    pay:885.60,       address:""}
   ];
 
   /* Adds any built-in place the saved list is missing (matched by name, any case),
@@ -169,6 +169,30 @@
     if (localStorage.getItem(ND_PCT_KEY) === 'ask') {
       if (localStorage.getItem('nickeyCustomers') === null) localStorage.setItem(ND_PCT_KEY, String(ND_NEW_PERCENT));
       else w.ndSetPayPercent(ND_NEW_PERCENT);
+    }
+  } catch (e) {}
+
+  /* V 10.9: newer built-in rates reach a saved list once. Only an empty pay, or the old
+     built-in figure, is replaced. Limits, typed pay and saved trips are left alone, and
+     updatedAt is not touched, so this never beats an edit made on another device. */
+  var ND_RATES_DATE = '2026-12-29';
+  var ND_PREVIOUS_PAY = { 'Mountaire Siler City': 4000, 'P.L. Developments Piedmont South Carolina': 2256 };
+  try {
+    if (localStorage.getItem('ndRatesDate') !== ND_RATES_DATE) {
+      var percent = w.ndPayPercent();
+      var saved = persistMasterLoad('nickeyCustomers');
+      var changed = false;
+      (saved || []).forEach(function (c) {
+        if (!c || !c.name) return;
+        var built = ND_DEFAULT_CUSTOMERS.filter(function (d) { return d.name.toLowerCase() === String(c.name).trim().toLowerCase(); })[0];
+        if (!built || !built.pay || !percent) return;
+        var pay = Number(c.pay) || 0;
+        var old = ND_PREVIOUS_PAY[built.name];
+        if (pay && !(old && pay === ndPayAt(old, percent))) return;
+        c.pay = ndPayAt(built.pay, percent);
+        changed = true;
+      });
+      if (!changed || w.ndSaveCustomers(saved)) localStorage.setItem('ndRatesDate', ND_RATES_DATE);
     }
   } catch (e) {}
 
@@ -386,7 +410,7 @@
   };
 
   // ── App version / service worker updates ──────────────────────────────────
-  w.ND_APP_VERSION = 'V 10.8';
+  w.ND_APP_VERSION = 'V 10.9';
   w.ND_SW_CHECK_SETTLE_MS = 500;
   w.ND_SW_RELOAD_MS = 1800;
 

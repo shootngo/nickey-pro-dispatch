@@ -28,7 +28,7 @@ describe('pay percent', () => {
     const { window, store, pay } = load({ currentDriver: 'A Driver', nickeyCustomers: saved });
     assert.equal(window.ndPayPercent(), 80);
     assert.equal(pay('Maxson'), 400);
-    assert.equal(pay('Mountaire Siler City'), 4000);
+    assert.equal(pay('Mountaire Siler City'), 2876.8);
     assert.equal(store.get('nickeyCustomers'), saved);
   });
 
@@ -36,7 +36,7 @@ describe('pay percent', () => {
     const { window, store, pay } = load();
     assert.equal(window.ndPayPercent(), 73);
     assert.equal(store.get('ndPayPercent'), '73');
-    assert.equal(pay('Mountaire Siler City'), 3650);
+    assert.equal(pay('Mountaire Siler City'), 2625.08);
     assert.equal(store.has('nickeyCustomers'), false);
     assert.doesNotMatch(read('index.html'), /if \(!ndPayPercent\(\)\) ndOpenPayPercent/);
   });
@@ -45,7 +45,7 @@ describe('pay percent', () => {
     const saved = JSON.stringify([{ name: 'Mountaire Siler City', limit: 5400, pay: 0 }]);
     const { window, pay } = load({ ndPayPercent: 'ask', currentDriver: 'New Driver', nickeyCustomers: saved });
     assert.equal(window.ndPayPercent(), 73);
-    assert.equal(pay('Mountaire Siler City'), 3650);
+    assert.equal(pay('Mountaire Siler City'), 2625.08);
   });
 
   it('refigures built-in pay on a change and keeps a typed one', () => {
@@ -55,7 +55,7 @@ describe('pay percent', () => {
     window.ndSaveCustomers(list);
     window.ndSetPayPercent(80);
     assert.equal(pay('WSC'), 999);
-    assert.equal(pay('Mountaire Siler City'), 4000);
+    assert.equal(pay('Mountaire Siler City'), 2876.8);
   });
 
   it('rejects a number that is not a percent', () => {
