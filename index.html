@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no">
-<title>Nickey Professional Dispatch V 10.3</title>
+<title>Nickey Professional Dispatch V 10.4</title>
 <meta name="theme-color" content="#1e3a8a">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="favicon.ico" sizes="48x48">
@@ -51,6 +51,20 @@ body{font-family:'Source Sans 3',sans-serif;background:#1a1a1a;color:#eee;min-he
 .tankwarn-box.danger #tankStatusTxt{animation:textBlink 0.6s infinite}
 @keyframes textBlink{0%,100%{opacity:1}50%{opacity:0.2}}
 .customer-select,.trailer-select{font-size:18px;padding:14px}
+.site-card{background:#0a1a2a;border:2px solid #ffd700;border-radius:10px;padding:14px;margin-bottom:14px;color:#eee}
+.site-label{font-size:12px;color:#ffd700;letter-spacing:1px;font-weight:700}
+.site-label-gap{margin-top:14px}
+.site-address{font-size:21px;font-weight:700;color:#fff;margin:4px 0 10px;user-select:all}
+.site-buttons{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.site-go,.site-copy{display:block;text-align:center;padding:12px 6px;font-size:16px;font-weight:700;border-radius:6px;border:none;cursor:pointer;text-decoration:none;font-family:inherit}
+.site-go{background:#1e3a8a;color:#ffd700}
+.site-copy{background:#333;color:#ffd700}
+.site-note{font-size:14px;color:#a5c8f0;margin-top:10px}
+.site-steps{margin:6px 0 0;padding-left:22px;font-size:16px;line-height:1.4}
+.site-steps li{margin-bottom:6px}
+.site-caution{margin-top:12px;background:#2a0d0d;border:1px solid #ff6666;border-radius:8px;padding:10px 12px}
+.site-caution-title{color:#ff8888;font-weight:700;letter-spacing:1px}
+.site-caution ul{margin:6px 0 0;padding-left:20px;font-size:16px;line-height:1.4}
 .reimb-row{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(9.75rem,1.2fr) auto;gap:10px;margin-bottom:14px;align-items:end}
 .reimb-row .fld{margin-bottom:0;min-width:0}
 .reimb-row .reimb-amt input{
@@ -164,7 +178,7 @@ body.nd-menu-open{overflow:hidden}
 </head>
 <body>
 <div class="splash-overlay" id="splashOverlay">
-  <div class="splash-title">NICKEY DISPATCH<div class="splash-version">V 10.3</div></div>
+  <div class="splash-title">NICKEY DISPATCH<div class="splash-version">V 10.4</div></div>
   <div class="splash-truck-wrap">
     <img class="splash-truck-img" id="splashTruckImg" alt="">
     <div class="splash-flames"></div>
@@ -173,7 +187,7 @@ body.nd-menu-open{overflow:hidden}
   <div class="splash-loading"><span></span><span></span><span></span></div>
 </div>
 <div class="hdr">
-  <div class="hdr-logo">NICKEY DISPATCH <span style="font-size:16px;color:#ffd700">V 10.3</span></div>
+  <div class="hdr-logo">NICKEY DISPATCH <span style="font-size:16px;color:#ffd700">V 10.4</span></div>
   <div style="display:flex;align-items:center;gap:12px;">
     <div class="driver-badge" id="driverBadge">👤 Loading...</div>
     <div class="hamburger" onclick="toggleMenu()">☰</div>
@@ -212,6 +226,7 @@ body.nd-menu-open{overflow:hidden}
     <div class="sh"><div class="st">Customer & Equipment</div></div>
     <div class="sb">
       <div class="fld"><label>Customer</label><select id="customerSelect" class="customer-select" onchange="loadCustomerData()"><option value="">— Select Customer —</option></select></div>
+      <div id="siteCard" class="site-card" style="display:none" aria-live="polite"></div>
       <div class="fld"><label>Base Pay</label><input type="number" id="bpay" step="0.01" placeholder="0.00" style="font-size:18px">
       </div>
       <div class="fld"><label>Customer High Limit (gallons)</label><input type="number" id="thl" placeholder="5400" style="font-size:18px" oninput="updateWarning()"></div>
@@ -544,6 +559,7 @@ body.nd-menu-open{overflow:hidden}
 <script src="nickey-shared.js"></script>
 <script src="nickey-persist.js"></script>
 <script src="nickey-buys.js"></script>
+<script src="nickey-sites.js"></script>
 <script src="nickey-rosa-baseline.js"></script>
 <script src="ndsync.js" defer></script>
 <script src="nickey-dropbox.js" defer></script>
@@ -717,6 +733,7 @@ function ndSelectValue(id, value){
     s.appendChild(o);
   }
   s.value = v;
+  if (id === 'customerSelect' && window.ndShowSite) ndShowSite();
 }
 function populateCustomerDropdown(){const s=document.getElementById("customerSelect");if(!s)return;const prev=s.value;customers.sort((a,b)=>String(a.name).localeCompare(String(b.name),'en',{sensitivity:'base'}));s.innerHTML='<option value="">— Select Customer —</option>';customers.forEach(c=>{const o=document.createElement("option");o.value=c.name;o.textContent=c.name;s.appendChild(o)});if(prev)ndSelectValue('customerSelect',prev)}
 function populateTrailerDropdown(){
@@ -806,7 +823,7 @@ function reloadHamburgerLists(){
   if(document.getElementById('settingsContacts')&&document.getElementById('settingsContacts').style.display!=='none') renderContactList();
   if(document.getElementById('settingsChemicals')&&document.getElementById('settingsChemicals').style.display!=='none') renderChemicalList();
 }
-function loadCustomerData(){const s=document.getElementById("customerSelect").value;const c=customers.find(x=>x.name===s);if(c){document.getElementById("thl").value=c.limit||"";document.getElementById("bpay").value=c.pay||"";updateWarning();updateOdometerMiles();refreshPayCompare()}}
+function loadCustomerData(){const s=document.getElementById("customerSelect").value;const c=customers.find(x=>x.name===s);if(window.ndShowSite)ndShowSite();if(c){document.getElementById("thl").value=c.limit||"";document.getElementById("bpay").value=c.pay||"";updateWarning();updateOdometerMiles();refreshPayCompare()}}
 function getTotalGallons(){const tg=parseFloat(document.getElementById('ttval').dataset.tankerGal)||0;const ag=parseFloat(document.getElementById('atl').value)||0;return tg+ag}
 function updateWarning(){const t=getTotalGallons();const l=parseFloat(document.getElementById('thl').value)||999999;const b=document.getElementById("tankWarnBox");const txt=document.getElementById("tankStatusTxt");const v=document.getElementById("ttval");if(t===0){b.className="tankwarn-box";txt.textContent="ENTER WEIGHT ABOVE";v.style.color="#ffd700";return}v.textContent=t.toFixed(1)+" GAL TOTAL";if(t>l){b.className="tankwarn-box danger";txt.innerHTML="⚠️ WARNING — TANK OVERFILL";txt.style.color="#ff6666";v.style.color="#ff6666"}else if(t>=l-200){b.className="tankwarn-box caution";txt.textContent="CAUTION — NEAR HIGH LIMIT";txt.style.color="#ffd700";v.style.color="#ffd700"}else{b.className="tankwarn-box safe";txt.textContent="SAFE TO PUMP";txt.style.color="#28a745";v.style.color="#ffd700"}}
 function calcGal(){const w=parseFloat(document.getElementById('tw').value)||0;if(!w){document.getElementById('ttval').textContent='— GAL TOTAL';document.getElementById('ttval').dataset.tankerGal="0";updateWarning();return}const tv=document.getElementById('tki').value||"";let div=9.43;if(tv.indexOf("SD")===0)div=10;else if(tv.indexOf("ISO")===0)div=9.43;const gal=(w/div).toFixed(1);document.getElementById('ttval').dataset.tankerGal=gal;updateWarning()}
@@ -1770,7 +1787,7 @@ function setTdy(){document.getElementById("td").value=ctNow().date}
 function setDateTimeNow(d,t){const n=ctNow();document.getElementById(d).value=n.date;document.getElementById(t).value=n.time}
 function upPk(){const v=document.getElementById('pki').value;const d=document.getElementById('pkd');if(!v){d.innerHTML='PICKUP #';return}if(v.length<=4)d.innerHTML='<span class="pr">'+v+'</span>';else d.innerHTML='<span class="pb">'+v.slice(0,v.length-4)+'</span><span class="pr">'+v.slice(-4)+'</span>'}
 function clearForm(){if(editingRecordIdx!==-1){if(confirm("Exit edit mode and clear the form?")){editingRecordIdx=-1;document.getElementById("editBanner").classList.remove("active");clearAllFormFields();setTdy()}return}if(confirm("Clear this form?")){clearAllFormFields();setTdy()}}
-function clearAllFormFields(){["pki","customerSelect","bpay","thl","tki","arrivalDate","arrivalTime","departureDate","departureTime","tw","atl","liveGauge","departureLoad","nts","odoIn","odoOut"].forEach(id=>{const e=document.getElementById(id);if(e)e.value=""});document.getElementById("pkd").innerHTML="PICKUP #";document.getElementById("ttval").textContent="— GAL TOTAL";document.getElementById("ttval").dataset.tankerGal="0";const b=document.getElementById("tankWarnBox");if(b){b.className="tankwarn-box";document.getElementById("tankStatusTxt").textContent="ENTER WEIGHT ABOVE"}updateRemaining();document.getElementById("reimbContainer").innerHTML="";addReimbRow();updateReimbTotal();document.getElementById("fuelContainer").innerHTML="";addFuelEntry();localStorage.removeItem(FORM_STORAGE_KEY);calculateDetention();updateOdometerMiles()}
+function clearAllFormFields(){["pki","customerSelect","bpay","thl","tki","arrivalDate","arrivalTime","departureDate","departureTime","tw","atl","liveGauge","departureLoad","nts","odoIn","odoOut"].forEach(id=>{const e=document.getElementById(id);if(e)e.value=""});if(window.ndShowSite)ndShowSite();document.getElementById("pkd").innerHTML="PICKUP #";document.getElementById("ttval").textContent="— GAL TOTAL";document.getElementById("ttval").dataset.tankerGal="0";const b=document.getElementById("tankWarnBox");if(b){b.className="tankwarn-box";document.getElementById("tankStatusTxt").textContent="ENTER WEIGHT ABOVE"}updateRemaining();document.getElementById("reimbContainer").innerHTML="";addReimbRow();updateReimbTotal();document.getElementById("fuelContainer").innerHTML="";addFuelEntry();localStorage.removeItem(FORM_STORAGE_KEY);calculateDetention();updateOdometerMiles()}
 function exportNickeyBackup(){
   toggleMenu();
   if (window.NickeyPersist && NickeyPersist.exportBackupDownload) NickeyPersist.exportBackupDownload();
@@ -1977,6 +1994,7 @@ function updateCustomerField(index, field, value) {
   customers[index].updatedAt = new Date().toISOString();
   ndSaveCustomers(customers);
   populateCustomerDropdown();
+  if (window.ndShowSite) ndShowSite();
 }
 
 function renderTrailerList() {
@@ -2326,7 +2344,7 @@ function sendEmail() {
     if (insp.remarks) body += `\n  REMARKS:\n  ${insp.remarks}\n`;
   });
 
-  body += `\n\nSent from Nickey Dispatch V 10.3`;
+  body += `\n\nSent from Nickey Dispatch V 10.4`;
 
   const subject = `Dispatch Report - ${state.tki || 'Trailer'} - ${date}`;
 
