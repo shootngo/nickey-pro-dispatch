@@ -134,7 +134,7 @@ function pullDispatchData(){
   inspectionData.driver = driver;
   document.getElementById('dispDriver').textContent = driver;
 
-  const today = new Date().toISOString().split('T')[0];
+  const today = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Chicago' });
   inspectionData.date = today;
   document.getElementById('dispDate').textContent = today;
 

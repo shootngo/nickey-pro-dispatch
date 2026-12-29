@@ -449,7 +449,7 @@ function readDispatch() {
       }
     } catch (e2) {}
   }
-  if (!ctx.date) ctx.date = new Date().toISOString().slice(0, 10);
+  if (!ctx.date) ctx.date = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Chicago' });
   return ctx;
 }
 function tripKey(delivery, trailer) {

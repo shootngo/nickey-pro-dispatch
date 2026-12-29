@@ -290,7 +290,7 @@ function emailInspection(){
   const driver = intermodalData.reportingDriver || 'Driver';
   const chassisNo = intermodalData.chassisNo || '—';
   const containerNo = intermodalData.containerNo || '—';
-  const date = intermodalData.date || new Date().toISOString().split('T')[0];
+  const date = intermodalData.date || new Date().toLocaleDateString('en-CA', { timeZone: 'America/Chicago' });
 
   // Subject: Pickup #/Trailer/Driver style — adapted for intermodal: Container # / Chassis # / Driver
   const subject = 'Intermodal Inspection — ' + containerNo + ' — ' + chassisNo + ' — ' + driver;
@@ -341,7 +341,7 @@ function emailInspection(){
 window.onload = function(){
   // Default to today's date
   if (!document.getElementById('inspDate').value){
-    document.getElementById('inspDate').value = new Date().toISOString().split('T')[0];
+    document.getElementById('inspDate').value = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Chicago' });
   }
   // Default reporting driver to current driver
   const driver = localStorage.getItem('currentDriver');
