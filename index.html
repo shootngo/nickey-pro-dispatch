@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no">
-<title>Nickey Professional Dispatch V 10.4</title>
+<title>Nickey Professional Dispatch V 10.5</title>
 <meta name="theme-color" content="#1e3a8a">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="favicon.ico" sizes="48x48">
@@ -51,6 +51,7 @@ body{font-family:'Source Sans 3',sans-serif;background:#1a1a1a;color:#eee;min-he
 .tankwarn-box.danger #tankStatusTxt{animation:textBlink 0.6s infinite}
 @keyframes textBlink{0%,100%{opacity:1}50%{opacity:0.2}}
 .customer-select,.trailer-select{font-size:18px;padding:14px}
+.site-toggle{display:block;width:100%;margin:0 0 14px;padding:14px 8px;font-family:inherit;font-size:16px;font-weight:700;letter-spacing:1px;color:#ffd700;background:#0a1a2a;border:2px solid #ffd700;border-radius:10px;cursor:pointer}
 .site-card{background:#0a1a2a;border:2px solid #ffd700;border-radius:10px;padding:14px;margin-bottom:14px;color:#eee}
 .site-label{font-size:12px;color:#ffd700;letter-spacing:1px;font-weight:700}
 .site-label-gap{margin-top:14px}
@@ -178,7 +179,7 @@ body.nd-menu-open{overflow:hidden}
 </head>
 <body>
 <div class="splash-overlay" id="splashOverlay">
-  <div class="splash-title">NICKEY DISPATCH<div class="splash-version">V 10.4</div></div>
+  <div class="splash-title">NICKEY DISPATCH<div class="splash-version">V 10.5</div></div>
   <div class="splash-truck-wrap">
     <img class="splash-truck-img" id="splashTruckImg" alt="">
     <div class="splash-flames"></div>
@@ -187,7 +188,7 @@ body.nd-menu-open{overflow:hidden}
   <div class="splash-loading"><span></span><span></span><span></span></div>
 </div>
 <div class="hdr">
-  <div class="hdr-logo">NICKEY DISPATCH <span style="font-size:16px;color:#ffd700">V 10.4</span></div>
+  <div class="hdr-logo">NICKEY DISPATCH <span style="font-size:16px;color:#ffd700">V 10.5</span></div>
   <div style="display:flex;align-items:center;gap:12px;">
     <div class="driver-badge" id="driverBadge">👤 Loading...</div>
     <div class="hamburger" onclick="toggleMenu()">☰</div>
@@ -226,6 +227,7 @@ body.nd-menu-open{overflow:hidden}
     <div class="sh"><div class="st">Customer & Equipment</div></div>
     <div class="sb">
       <div class="fld"><label>Customer</label><select id="customerSelect" class="customer-select" onchange="loadCustomerData()"><option value="">— Select Customer —</option></select></div>
+      <button type="button" id="siteToggle" class="site-toggle" style="display:none" aria-controls="siteCard" aria-expanded="false" onclick="ndToggleSite()"></button>
       <div id="siteCard" class="site-card" style="display:none" aria-live="polite"></div>
       <div class="fld"><label>Base Pay</label><input type="number" id="bpay" step="0.01" placeholder="0.00" style="font-size:18px">
       </div>
@@ -2344,7 +2346,7 @@ function sendEmail() {
     if (insp.remarks) body += `\n  REMARKS:\n  ${insp.remarks}\n`;
   });
 
-  body += `\n\nSent from Nickey Dispatch V 10.4`;
+  body += `\n\nSent from Nickey Dispatch V 10.5`;
 
   const subject = `Dispatch Report - ${state.tki || 'Trailer'} - ${date}`;
 

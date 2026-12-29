@@ -399,13 +399,33 @@
     }
   }
 
+  /* The card stays closed until its button is tapped, and closes again when the
+   * customer changes. */
+  var shownName = '';
+  var open = false;
+
+  function drawToggle(toggle) {
+    toggle.textContent = '📍 CUSTOMER DIRECTIONS & SPECIFICS ' + (open ? '▴' : '▾');
+    toggle.setAttribute('aria-expanded', String(open));
+    document.getElementById('siteCard').style.display = open ? 'block' : 'none';
+  }
+
+  w.ndToggleSite = function () {
+    var toggle = document.getElementById('siteToggle');
+    if (!toggle) return;
+    open = !open;
+    drawToggle(toggle);
+  };
+
   /* Draws the card for whatever the Customer box holds now. */
   w.ndShowSite = function () {
     var box = document.getElementById('siteCard');
     var pick = document.getElementById('customerSelect');
     if (!box || !pick) return;
     box.textContent = '';
+    var toggle = document.getElementById('siteToggle');
     var name = pick.value;
+    if (name !== shownName) { shownName = name; open = false; }
     var site = w.ndSiteFor(name);
     var saved = '';
     var list = typeof w.ndLoadCustomers === 'function' ? w.ndLoadCustomers() : [];
@@ -413,7 +433,11 @@
       if (list[i].name === name) { saved = String(list[i].address || '').trim(); break; }
     }
     var address = saved || (site && site.address) || '';
-    if (!name || (!address && !site)) { box.style.display = 'none'; return; }
+    if (!name || (!address && !site)) {
+      box.style.display = 'none';
+      if (toggle) toggle.style.display = 'none';
+      return;
+    }
 
     if (address) {
       box.appendChild(node('div', 'site-label', '📍 GPS ADDRESS'));
@@ -451,6 +475,8 @@
       site.reviews.forEach(function (r) { said.appendChild(node('li', '', r)); });
       box.appendChild(said);
     }
-    box.style.display = 'block';
+    if (!toggle) { box.style.display = 'block'; return; }
+    toggle.style.display = 'block';
+    drawToggle(toggle);
   };
 })(window);

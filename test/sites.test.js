@@ -45,6 +45,7 @@ describe('site addresses and tank directions', () => {
   it('is loaded by the page and cached for offline use', () => {
     assert.match(read('index.html'), /src="nickey-sites\.js"/);
     assert.match(read('index.html'), /id="siteCard"/);
+    assert.match(read('index.html'), /id="siteToggle"[^>]*onclick="ndToggleSite\(\)"/);
     assert.match(read('sw.js'), /'\.\/nickey-sites\.js'/);
   });
 });
